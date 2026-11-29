@@ -1,0 +1,176 @@
+<script setup>
+import { computed, onMounted, ref } from 'vue'
+
+const items = ref([])
+const loading = ref(true)
+const scanning = ref(false)
+const query = ref('')
+const detail = ref(null)
+const playing = ref(null)
+const toast = ref('')
+const config = ref({ tmdbEnabled: true, libraryRoot: '' })
+
+const filtered = computed(() => {
+  const q = query.value.trim().toLowerCase()
+  if (!q) return items.value
+  return items.value.filter((m) => (m.title || '').toLowerCase().includes(q))
+})
+
+onMounted(async () => {
+  await Promise.all([loadConfig(), loadLibrary()])
+  loading.value = false
+})
+
+async function loadConfig() {
+  try {
+    config.value = await (await fetch('/api/config')).json()
+  } catch (e) {
+    /* 后端没起来时静默 */
+  }
+}
+
+async function loadLibrary() {
+  try {
+    const res = await fetch('/api/library')
+    items.value = await res.json()
+  } catch (e) {
+    toast.value = '无法连接后端，请确认 8080 端口已启动'
+  }
+}
+
+async function scan() {
+  scanning.value = true
+  try {
+    const res = await fetch('/api/scan', { method: 'POST' })
+    const result = await res.json()
+    toast.value = result.message
+    await loadLibrary()
+  } catch (e) {
+    toast.value = '扫描失败：' + e.message
+  } finally {
+    scanning.value = false
+    setTimeout(() => (toast.value = ''), 6000)
+  }
+}
+
+async function open(item) {
+  playing.value = null
+  try {
+    detail.value = await (await fetch(`/api/media/${item.id}`)).json()
+  } catch (e) {
+    toast.value = '加载详情失败'
+  }
+}
+
+function close() {
+  detail.value = null
+  playing.value = null
+}
+
+function play(file) {
+  if (file) playing.value = file
+}
+
+function fmtSize(bytes) {
+  if (!bytes) return ''
+  const gb = bytes / 1024 / 1024 / 1024
+  return gb >= 1 ? gb.toFixed(1) + ' GB' : (bytes / 1024 / 1024).toFixed(0) + ' MB'
+}
+
+function epLabel(file) {
+  if (file.season == null && file.episode == null) return ''
+  const s = file.season == null ? '' : 'S' + String(file.season).padStart(2, '0')
+  const e = file.episode == null ? '' : 'E' + String(file.episode).padStart(2, '0')
+  return s + e
+}
+</script>
+
+<template>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo">C</span>
+        <div class="brand-text">
+          <h1>CineWall</h1>
+          <p>网盘影视墙 · Java + AI</p>
+        </div>
+      </div>
+      <input v-model="query" class="search" type="search" placeholder="搜索片名…" />
+      <button class="scan" :disabled="scanning" @click="scan">
+        {{ scanning ? '扫描中…' : '扫描媒体库' }}
+      </button>
+    </header>
+
+    <div v-if="!config.tmdbEnabled" class="notice">
+      未配置 <code>TMDB_API_KEY</code>，当前使用本地文件名解析（海报为自动生成）。配置后重新扫描即可获取真实海报与评分。
+    </div>
+
+    <transition name="fade">
+      <div v-if="toast" class="toast">{{ toast }}</div>
+    </transition>
+
+    <main class="content">
+      <div v-if="loading" class="hint">加载中…</div>
+
+      <div v-else-if="items.length === 0" class="empty">
+        <h2>影视墙还是空的</h2>
+        <p>把视频放进 <code>{{ config.libraryRoot }}</code>，然后点右上角「扫描媒体库」。</p>
+        <p class="muted">没有片源？先跑一下 <code>scripts\fetch-sample-media.ps1</code> 拉几个示例视频。</p>
+      </div>
+
+      <section v-else class="grid">
+        <article v-for="item in filtered" :key="item.id" class="card" @click="open(item)">
+          <div class="poster">
+            <img v-if="item.posterUrl" :src="item.posterUrl" :alt="item.title" loading="lazy" />
+            <div v-else class="poster-fallback">{{ item.title }}</div>
+            <span v-if="item.fileCount > 1" class="badge">{{ item.fileCount }} 集</span>
+            <span v-if="item.status === 'UNMATCHED'" class="badge warn">未匹配</span>
+          </div>
+          <h3>{{ item.title }}</h3>
+          <p class="meta">
+            {{ item.subtitle }}<span v-if="item.rating"> · ★ {{ item.rating.toFixed(1) }}</span>
+          </p>
+        </article>
+      </section>
+    </main>
+
+    <div v-if="detail" class="modal" @click.self="close">
+      <div class="sheet">
+        <button class="close" @click="close">×</button>
+
+        <div class="sheet-body">
+          <div class="sheet-poster">
+            <img v-if="detail.card.posterUrl" :src="detail.card.posterUrl" :alt="detail.card.title" />
+          </div>
+          <div class="sheet-info">
+            <h2>{{ detail.card.title }}</h2>
+            <p class="meta">
+              {{ detail.card.year || '' }}
+              <span v-if="detail.card.rating"> · ★ {{ detail.card.rating.toFixed(1) }}</span>
+              <span v-if="detail.originalTitle"> · {{ detail.originalTitle }}</span>
+            </p>
+            <p class="overview">{{ detail.overview || '暂无简介' }}</p>
+            <button class="play" :disabled="!detail.files.length" @click="play(detail.files[0])">
+              ▶ 播放
+            </button>
+          </div>
+        </div>
+
+        <video v-if="playing" class="player" :src="playing.streamUrl" controls autoplay playsinline />
+
+        <ul class="files">
+          <li
+            v-for="f in detail.files"
+            :key="f.id"
+            :class="{ active: playing && playing.id === f.id }"
+            @click="play(f)"
+          >
+            <span class="ep">{{ epLabel(f) || '正片' }}</span>
+            <span class="name">{{ f.fileName }}</span>
+            <span class="size">{{ fmtSize(f.size) }}</span>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</template>

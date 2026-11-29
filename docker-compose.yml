@@ -1,0 +1,31 @@
+# M1 才会用到。M0 用 H2 文件库，不需要 Docker。
+#
+# 启动：docker compose up -d
+# OpenList 初始密码在容器日志里：docker logs cinewall-openlist
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: cinewall-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cinewall
+      POSTGRES_USER: cinewall
+      POSTGRES_PASSWORD: cinewall
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  openlist:
+    image: openlistteam/openlist:latest
+    container_name: cinewall-openlist
+    restart: unless-stopped
+    ports:
+      - "5244:5244"
+    volumes:
+      - openlist-data:/opt/openlist/data
+      - ./sample-media:/mnt/sample:ro
+
+volumes:
+  pgdata:
+  openlist-data:

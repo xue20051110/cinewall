@@ -1,0 +1,30 @@
+# ---- Java / Maven ----
+target/
+!.mvn/wrapper/maven-wrapper.jar
+*.class
+
+# ---- 运行期数据（数据库、海报缓存、示例视频）----
+data/
+sample-media/
+*.log
+
+# ---- 前端 ----
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# ---- IDE ----
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+*.swp
+
+# ---- 环境变量 ----
+.env
+.env.local
+
+# ---- OS ----
+.DS_Store
+Thumbs.db

@@ -1,0 +1,139 @@
+package com.cinewall.scan;
+
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * 规则版文件名解析器。
+ *
+ * <p>目标是把这类名字：
+ * {@code [诸神字幕组]流浪地球2.2023.2160p.HDR.国语中字.mkv}
+ * 解析成 {@code title=流浪地球2, year=2023}。
+ *
+ * <p>做不到 100%，剩下的 20% 交给两件事：前端手动纠正 + M2 的 LLM 兜底。
+ */
+public final class FileNameParser {
+
+    private static final Pattern YEAR = Pattern.compile("(?<!\\d)(19\\d{2}|20[0-3]\\d)(?!\\d)");
+    private static final Pattern SXXEXX = Pattern.compile("(?i)s(\\d{1,2})\\s*[._\\- ]?\\s*e(\\d{1,4})");
+    private static final Pattern CN_SEASON = Pattern.compile("第\\s*([0-9一二三四五六七八九十]+)\\s*季");
+    private static final Pattern CN_EPISODE = Pattern.compile("第\\s*([0-9一二三四五六七八九十]+)\\s*[集话話]");
+    private static final Pattern EP_ONLY =
+            Pattern.compile("(?i)(?:^|[\\s._\\-\\[\\]])(?:ep|e)(\\d{1,4})(?=[\\s._\\-\\[\\]]|$)");
+    private static final Pattern BRACKETS = Pattern.compile("\\[[^\\]]*]|【[^】]*】|\\([^)]*\\)|（[^）]*）|\\{[^}]*}");
+
+    private static final Pattern TAG_WORDS = Pattern.compile(
+            "(?i)(?<![a-z0-9])(2160p|1080p|720p|480p|4k|8k|bluray|blu-ray|bdrip|web-?dl|webrip|hdtv|remux"
+                    + "|hdr10\\+|hdr10|hdr|dolby|vision|dv|x264|x265|h\\.?264|h\\.?265|hevc|avc|aac|ac3|eac3"
+                    + "|dts(?:-hd)?|truehd|atmos|10bit|8bit|60fps|50fps|chs|cht|eng|gb|big5|proper|repack"
+                    + "|extended|imax|uhd|fullhd|vostfr|multi|remux)(?![a-z0-9])");
+
+    private static final String[] CN_TAGS = {
+            "中文字幕", "中文", "中字", "国语", "粤语", "双语", "中英", "字幕", "内封", "外挂", "内嵌",
+            "无删减", "完整版", "导演剪辑版", "加长版", "蓝光", "原盘", "高清", "超清", "修复版", "重制版",
+            "合集", "全集", "完结", "更新至", "抢先版", "枪版", "清晰版", "正式版"
+    };
+
+    private FileNameParser() {
+    }
+
+    public static ParsedName parse(String rawFileName) {
+        if (rawFileName == null || rawFileName.isBlank()) {
+            return new ParsedName("未知影片", null, null, null);
+        }
+        String name = stripExtension(rawFileName);
+        String work = name.replace('_', ' ').replace('.', ' ')
+                .replace('【', '[').replace('】', ']')
+                .replace('（', '(').replace('）', ')');
+
+        Integer season = null;
+        Integer episode = null;
+        Matcher sxxexx = SXXEXX.matcher(work);
+        if (sxxexx.find()) {
+            season = Integer.parseInt(sxxexx.group(1));
+            episode = Integer.parseInt(sxxexx.group(2));
+        } else {
+            Matcher cnSeason = CN_SEASON.matcher(work);
+            if (cnSeason.find()) {
+                season = toNumber(cnSeason.group(1));
+            }
+            Matcher cnEpisode = CN_EPISODE.matcher(work);
+            if (cnEpisode.find()) {
+                episode = toNumber(cnEpisode.group(1));
+            }
+            if (episode == null) {
+                Matcher ep = EP_ONLY.matcher(work);
+                if (ep.find()) {
+                    episode = Integer.parseInt(ep.group(1));
+                }
+            }
+        }
+
+        // 年份 = 标题之后出现的第一个年份（标题里可能本身带年份，比如《1917》《2012》）
+        Integer year = null;
+        int cut = work.length();
+        Matcher yearMatcher = YEAR.matcher(work);
+        while (yearMatcher.find()) {
+            if (yearMatcher.start() > 0) {
+                year = Integer.parseInt(yearMatcher.group(1));
+                cut = yearMatcher.start();
+                break;
+            }
+        }
+
+        // 标题 = 第一个"年份/季集标记"之前的部分
+        Matcher cutSxxExx = SXXEXX.matcher(work);
+        if (cutSxxExx.find()) {
+            cut = Math.min(cut, cutSxxExx.start());
+        }
+        Matcher cutCnSeason = CN_SEASON.matcher(work);
+        if (cutCnSeason.find()) {
+            cut = Math.min(cut, cutCnSeason.start());
+        }
+        Matcher cutCnEpisode = CN_EPISODE.matcher(work);
+        if (cutCnEpisode.find()) {
+            cut = Math.min(cut, cutCnEpisode.start());
+        }
+        if (cut <= 0) {
+            cut = work.length();
+        }
+
+        String title = work.substring(0, cut);
+        title = BRACKETS.matcher(title).replaceAll(" ");
+        title = TAG_WORDS.matcher(title).replaceAll(" ");
+        for (String tag : CN_TAGS) {
+            title = title.replace(tag, " ");
+        }
+        title = title.replaceAll("\\s+", " ").trim();
+        title = title.replaceAll("^[-–—:：·,，.]+", "").replaceAll("[-–—:：·,，.]+$", "").trim();
+
+        if (title.isBlank()) {
+            title = "未知影片";
+        }
+        return new ParsedName(title, year, season, episode);
+    }
+
+    private static String stripExtension(String fileName) {
+        int dot = fileName.lastIndexOf('.');
+        return dot > 0 ? fileName.substring(0, dot) : fileName;
+    }
+
+    private static Integer toNumber(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        if (raw.matches("\\d+")) {
+            return Integer.parseInt(raw);
+        }
+        int value = 0;
+        for (char c : raw.toCharArray()) {
+            int digit = "零一二三四五六七八九".indexOf(c);
+            if (digit >= 0) {
+                value = value * 10 + digit;
+            } else if (c == '十') {
+                value = value == 0 ? 10 : value * 10;
+            }
+        }
+        return value == 0 ? null : value;
+    }
+}

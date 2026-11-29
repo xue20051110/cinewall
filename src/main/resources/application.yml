@@ -1,0 +1,45 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: cinewall
+  datasource:
+    url: jdbc:h2:file:./data/db/cinewall;AUTO_SERVER=TRUE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: false
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+  servlet:
+    multipart:
+      max-file-size: 10MB
+
+cinewall:
+  # 你的影视目录：本地文件夹（M0）→ 以后换成 OpenList 挂载点
+  library-root: ${CINEWALL_LIBRARY_ROOT:./sample-media}
+  data-dir: ./data
+  # 小于这个体积的文件不算正片（过滤预告片、样片）。0 = 不过滤。
+  # 接真实片库时建议改成 50，可以挡掉大量预告片和花絮。
+  min-file-size-mb: 0
+  video-extensions: mp4,mkv,avi,ts,m2ts,mov,wmv,flv,webm,m4v
+  tmdb:
+    # 去 https://www.themoviedb.org/settings/api 免费申请，留空则使用本地解析模式
+    api-key: ${TMDB_API_KEY:}
+    base-url: https://api.themoviedb.org/3
+    image-base-url: https://image.tmdb.org/t/p/w500
+    language: zh-CN
+
+logging:
+  level:
+    com.cinewall: INFO
+    org.hibernate.SQL: WARN

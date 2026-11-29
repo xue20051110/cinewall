@@ -1,0 +1,15 @@
+package com.cinewall.library;
+
+import java.util.List;
+
+public record MediaCard(
+        Long id,
+        String title,
+        Integer year,
+        String type,
+        String posterUrl,
+        Double rating,
+        long fileCount,
+        String status,
+        String subtitle) {
+}

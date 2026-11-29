@@ -1,0 +1,56 @@
+package com.cinewall.scan;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class FileNameParserTest {
+
+    @Test
+    void parsesChineseMovieWithFanSubTags() {
+        ParsedName parsed = FileNameParser.parse("[诸神字幕组]流浪地球2.2023.2160p.HDR.国语中字.mkv");
+        assertEquals("流浪地球2", parsed.title());
+        assertEquals(2023, parsed.year());
+        assertNull(parsed.season());
+        assertTrue(!parsed.isEpisode());
+    }
+
+    @Test
+    void parsesEnglishMovie() {
+        ParsedName parsed = FileNameParser.parse("The.Matrix.1999.1080p.BluRay.x264.mkv");
+        assertEquals("The Matrix", parsed.title());
+        assertEquals(1999, parsed.year());
+    }
+
+    @Test
+    void parsesSeasonEpisode() {
+        ParsedName parsed = FileNameParser.parse("三体.S01E05.2160p.WEB-DL.mkv");
+        assertEquals("三体", parsed.title());
+        assertEquals(1, parsed.season());
+        assertEquals(5, parsed.episode());
+        assertTrue(parsed.isEpisode());
+    }
+
+    @Test
+    void parsesChineseSeasonAndEpisode() {
+        ParsedName parsed = FileNameParser.parse("漫长的季节.第1季.第03集.1080p.mp4");
+        assertEquals("漫长的季节", parsed.title());
+        assertEquals(1, parsed.season());
+        assertEquals(3, parsed.episode());
+    }
+
+    @Test
+    void keepsNumericTitleAndTakesTrailingYear() {
+        ParsedName parsed = FileNameParser.parse("1917.2019.1080p.mkv");
+        assertEquals("1917", parsed.title());
+        assertEquals(2019, parsed.year());
+    }
+
+    @Test
+    void fallsBackWhenNameIsGarbage() {
+        ParsedName parsed = FileNameParser.parse("a.mkv");
+        assertEquals("a", parsed.title());
+    }
+}
