@@ -69,7 +69,9 @@ public class WebDavStorageProvider implements StorageProvider {
         this.props = props;
         AppProperties.Webdav cfg = props.webdav();
         this.base = cfg.url().endsWith("/") ? cfg.url().substring(0, cfg.url().length() - 1) : cfg.url();
-        this.basePath = URI.create(this.base).getPath();
+        // 注意：URL 里可能带百分号编码（如 /dav/%E5%A4%B8%E5%85%8B），
+        // 而 DAV 返回的 href 解码后是中文。两边必须先统一成解码形式，否则前缀匹配失败。
+        this.basePath = URLDecoder.decode(URI.create(this.base).getRawPath(), StandardCharsets.UTF_8);
         String password = cfg.password() == null ? "" : cfg.password();
         String user = cfg.username() == null ? "" : cfg.username();
         this.authorization = "Basic " + Base64.getEncoder()
