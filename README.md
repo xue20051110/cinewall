@@ -63,17 +63,26 @@ mvnw.cmd spring-boot:run
 
 ### 3. 接 TMDB（可选，但强烈建议）
 
-去 <https://www.themoviedb.org/settings/api> 免费申请一个 API Key，然后：
+去 <https://www.themoviedb.org/settings/api> 免费申请一个 API Key（**选 v3 的 API Key**，不是 v4 Token），然后：
 
 ```powershell
 $env:TMDB_API_KEY="你的key"
+
+# 国内必须：Java 不读系统代理，要单独告诉它
+$env:TMDB_PROXY_HOST="127.0.0.1"
+$env:TMDB_PROXY_PORT="7890"      # 换成你自己的代理端口
+
 mvnw.cmd spring-boot:run
 ```
 
 重新扫描后，海报、简介、评分就都来了。
 
-> TMDB 在国内访问不稳定。后端做了海报本地缓存，但**首次刮削仍需能访问 `api.themoviedb.org`**，
-> 必要时给 JVM 配代理：`-Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=7890`。
+> **为什么浏览器能打开 TMDB，Java 却 connect timed out？**
+> 因为 Java 默认不读 Windows 的「系统代理」，而浏览器/curl 会读。
+> 所以这里没有让你配 JVM 参数，而是把它做成了配置项（`cinewall.tmdb.proxy-host/port`），
+> 设置环境变量即可，代理同时作用于 TMDB 搜索和海报下载。
+>
+> 代理端口怎么找：Clash 一般是 7890，v2rayN 一般是 10808，看你的客户端「局域网/HTTP 代理」那一栏。
 
 ### 4. 前端开发模式
 

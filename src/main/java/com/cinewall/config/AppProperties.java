@@ -12,10 +12,15 @@ public record AppProperties(
         List<String> videoExtensions,
         Tmdb tmdb) {
 
-    public record Tmdb(String apiKey, String baseUrl, String imageBaseUrl, String language) {
+    public record Tmdb(String apiKey, String baseUrl, String imageBaseUrl, String language,
+                       String proxyHost, Integer proxyPort) {
 
         public boolean enabled() {
             return apiKey != null && !apiKey.isBlank();
+        }
+
+        public boolean proxyEnabled() {
+            return proxyHost != null && !proxyHost.isBlank() && proxyPort != null && proxyPort > 0;
         }
     }
 }

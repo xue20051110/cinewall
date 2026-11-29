@@ -69,6 +69,7 @@ public class LibraryService {
         int updated = 0;
         int skipped = 0;
         int failed = 0;
+        int unmatched = 0;
 
         for (Path video : videos) {
             scanned++;
@@ -92,7 +93,9 @@ public class LibraryService {
                     }
                     continue;
                 }
-                ingest(video, size, mtime);
+                if (ingest(video, size, mtime) == MatchStatus.UNMATCHED) {
+                    unmatched++;
+                }
                 added++;
             } catch (Exception e) {
                 failed++;
@@ -100,12 +103,22 @@ public class LibraryService {
             }
         }
 
+        StringBuilder message = new StringBuilder("扫描完成：新识别 ").append(added).append(" 个文件");
+        if (failed > 0) {
+            message.append("，失败 ").append(failed).append(" 个");
+        }
+        if (unmatched > 0) {
+            message.append("，").append(unmatched).append(" 个未匹配到元数据");
+            if (unmatched == added && props.tmdb().enabled()) {
+                message.append("（全部失败，大概率是 TMDB 网络不通，请配置 TMDB_PROXY_HOST / TMDB_PROXY_PORT）");
+            }
+        }
+
         return new ScanResult(scanned, added, updated, skipped, failed,
-                System.currentTimeMillis() - started,
-                "扫描完成：新识别 " + added + " 个文件" + (failed > 0 ? "，失败 " + failed + " 个" : ""));
+                System.currentTimeMillis() - started, message.toString());
     }
 
-    private void ingest(Path video, long size, long mtime) {
+    private MatchStatus ingest(Path video, long size, long mtime) {
         ParsedName parsed = FileNameParser.parse(video.getFileName().toString());
         MetadataService.MatchResult match = metadata.match(parsed);
         MediaItem item = resolveItem(parsed, match);
@@ -124,6 +137,7 @@ public class LibraryService {
             item.setPosterFile(posters.ensure(item));
             items.save(item);
         }
+        return match.status();
     }
 
     private MediaItem resolveItem(ParsedName parsed, MetadataService.MatchResult match) {

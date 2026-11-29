@@ -5,7 +5,6 @@ import com.cinewall.library.MediaType;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -25,12 +24,9 @@ public class TmdbMetadataProvider implements MetadataProvider {
 
     public TmdbMetadataProvider(AppProperties props) {
         this.cfg = props.tmdb();
-        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(5_000);
-        factory.setReadTimeout(10_000);
         this.http = RestClient.builder()
                 .baseUrl(cfg.baseUrl())
-                .requestFactory(factory)
+                .requestFactory(HttpClients.requestFactory(cfg, 5_000, 10_000))
                 .build();
     }
 

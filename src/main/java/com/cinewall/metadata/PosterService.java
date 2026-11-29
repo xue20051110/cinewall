@@ -5,7 +5,6 @@ import com.cinewall.library.MediaItem;
 import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
@@ -36,10 +35,9 @@ public class PosterService {
     public PosterService(AppProperties props) {
         this.props = props;
         this.dir = Path.of(props.dataDir(), "posters").toAbsolutePath().normalize();
-        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(5_000);
-        factory.setReadTimeout(15_000);
-        this.http = RestClient.builder().requestFactory(factory).build();
+        this.http = RestClient.builder()
+                .requestFactory(HttpClients.requestFactory(props.tmdb(), 5_000, 15_000))
+                .build();
     }
 
     @PostConstruct
