@@ -85,7 +85,30 @@ mvnw.cmd spring-boot:run
 >
 > 代理端口怎么找：Clash 一般是 7890，v2rayN 一般是 10808，看你的客户端「局域网/HTTP 代理」那一栏。
 
-### 4. 前端开发模式
+### 4. 接 OpenList（可选，网盘模式）
+
+[OpenList](https://github.com/OpenListTeam/OpenList) 把夸克/阿里/115 等网盘统一成 WebDAV，
+本项目只跟 WebDAV 打交道，不碰任何网盘私有协议。
+
+```powershell
+# 1) 下载 openlist-windows-amd64.zip 解压后启动
+cd D:\tools\openlist
+.\openlist.exe server          # 首次启动会打印 admin 初始密码
+
+# 2) 在 http://127.0.0.1:5244 里添加存储（或用脚本）
+pwsh scripts\setup-openlist.ps1 -Password "初始密码"
+
+# 3) 让本项目走网盘模式
+$env:CINEWALL_STORAGE_TYPE="webdav"
+$env:CINEWALL_WEBDAV_URL="http://127.0.0.1:5244/dav"
+$env:CINEWALL_WEBDAV_USERNAME="admin"
+$env:CINEWALL_WEBDAV_PASSWORD="密码"
+```
+
+> 切换存储来源后，`MediaFile` 的 path 会从本地路径变成网盘路径，
+> 所以**要先删掉 `data/` 重新扫描**，否则旧记录会和新记录重复。
+
+### 5. 前端开发模式
 
 ```bash
 cd frontend
@@ -95,7 +118,7 @@ npm run dev     # http://localhost:5173 ，/api 自动代理到 8080
 
 `npm run build` 会把产物直接输出到 `src/main/resources/static`，之后 `mvn package` 就是单端口部署。
 
-### 5. 在 IDEA 里开发
+### 6. 在 IDEA 里开发
 
 `File → Open` 选根目录 → 等 Maven 导入 → 运行 `CineWallApplication`。
 Project SDK 选 21，`Settings → Editor → File Encodings` 全设 UTF-8（Windows 中文环境必须）。
