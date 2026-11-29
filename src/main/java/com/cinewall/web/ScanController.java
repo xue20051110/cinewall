@@ -4,6 +4,7 @@ import com.cinewall.library.LibraryService;
 import com.cinewall.library.ScanResult;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -17,7 +18,7 @@ public class ScanController {
     }
 
     @PostMapping("/scan")
-    public ScanResult scan() {
-        return library.scan();
+    public ScanResult scan(@RequestParam(defaultValue = "false") boolean reset) {
+        return library.scan(reset);
     }
 }

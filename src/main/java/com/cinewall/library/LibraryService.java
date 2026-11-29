@@ -48,7 +48,20 @@ public class LibraryService {
     }
 
     public ScanResult scan() {
+        return scan(false);
+    }
+
+    /**
+     * @param reset true = 先清空已入库的条目再扫。切换存储来源（本地 ↔ 网盘）时必须用，
+     *              否则同一个文件会有两条记录。
+     */
+    public ScanResult scan(boolean reset) {
         long started = System.currentTimeMillis();
+        if (reset) {
+            files.deleteAll();
+            items.deleteAll();
+            log.info("library reset: 已清空 media_item / media_file");
+        }
         if (!storage.available()) {
             return new ScanResult(0, 0, 0, 0, 0, 0,
                     "存储不可用：" + storage.label() + "。检查 CINEWALL_LIBRARY_ROOT，或稍后接入网盘。");

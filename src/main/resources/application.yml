@@ -5,7 +5,7 @@ spring:
   application:
     name: cinewall
   datasource:
-    url: jdbc:h2:file:./data/db/cinewall;AUTO_SERVER=TRUE
+    url: jdbc:h2:file:${cinewall.data-dir}/db/cinewall;AUTO_SERVER=TRUE
     driver-class-name: org.h2.Driver
     username: sa
     password: ""
