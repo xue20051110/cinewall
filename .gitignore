@@ -5,6 +5,7 @@ target/
 
 # ---- 运行期数据（数据库、海报缓存、示例视频）----
 data/
+data-*/
 sample-media/
 *.log
 

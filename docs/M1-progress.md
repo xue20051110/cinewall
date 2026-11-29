@@ -1,6 +1,32 @@
 # M1 进度存档
 
-> 最后更新：2026-11-29 23:20（夜间第二次会话）
+> 最后更新：2026-11-29 23:40（OpenList 已跑通）
+
+## 〇、OpenList 已装好并验证
+
+| 项 | 值 |
+|---|---|
+| 位置 | `D:\tools\openlist\openlist.exe`（绿色版，v4.2.10） |
+| 管理地址 | <http://127.0.0.1:5244> |
+| 管理员 | `admin` / `123456` |
+| 已挂载 | `/示例` → `D:\code\film-play\sample-media`（本机存储驱动） |
+| WebDAV | <http://127.0.0.1:5244/dav> |
+
+启动 / 停止：
+
+```powershell
+cd D:\tools\openlist
+.\openlist.exe server          # 前台运行，Ctrl+C 停止
+```
+
+**踩坑记录**：v4.2.10 首次启动**不会**自动生成 admin（CLI `admin set` 会报 `record not found`），
+必须先打开 <http://127.0.0.1:5244> 走一遍网页初始化。创建接口的 `status` 字段是字符串 `"work"`，不是数字。
+
+### 端到端验证（真 OpenList，不是 mock）
+
+- webdav 模式扫描：15 个文件 → 13 个条目（三体 3 集正确聚合）
+- 播放代理：`206` + `Content-Range: bytes 0-99/788493`
+- 数据隔离：`--cinewall.data-dir=./data-dav` 现在会同时隔离数据库和海报（已修 JDBC URL）
 
 ## 一、已完成
 
@@ -45,41 +71,22 @@ curl.exe -X POST "http://127.0.0.1:8080/api/scan?reset=true"
 
 已修复根因：`application.yml` 里 JDBC URL 改成 `jdbc:h2:file:${cinewall.data-dir}/db/cinewall`。
 
-## 三、卡点：OpenList 二进制还没下完
+## 三、下一步：挂真夸克
 
-- `openlist-windows-amd64.zip` 57.2 MB，当前 **41.5 MB**，在 `%TEMP%`
-- GitHub 直连 ~10–40 KB/s；`ghfast.top` / `ghproxy.net` / `gh.llkk.cc` 全部不通
-- 唯一能用的是 `https://gh-proxy.com/https://github.com/...`（约 80 KB/s，支持断点续传）
-
-### 明天继续的办法（按顺序试）
-
-1. **开 Clash 后重新下载**（几秒到一分钟的事）：
-   ```powershell
-   curl.exe -x http://127.0.0.1:7890 -L -C - -o "$env:TEMP\openlist-windows-amd64.zip" `
-     "https://github.com/OpenListTeam/OpenList/releases/download/v4.2.10/openlist-windows-amd64.zip"
-   ```
-2. 浏览器直接点 release 链接下载（浏览器走系统代理）
-3. 继续 gh-proxy 断点续传（约 5 分钟）
-
-### 下完之后
+在 OpenList 网页里：**管理 → 存储 → 添加 → 驱动选「夸克网盘」→ 扫码登录**，
+挂载路径例如 `/夸克`。项目侧**不用改任何代码**，把 `CINEWALL_WEBDAV_URL` 指过去重新扫描即可。
 
 ```powershell
-# 解压
-Expand-Archive "$env:TEMP\openlist-windows-amd64.zip" -DestinationPath D:\tools\openlist -Force
-cd D:\tools\openlist
-.\openlist.exe server        # 记下打印的 admin 初始密码
-
-# 配置存储 + 验证 WebDAV
-pwsh D:\code\film-play\scripts\setup-openlist.ps1 -Password "初始密码"
-
 # 让项目走网盘模式（改回本地就删掉这几行）
 $env:CINEWALL_STORAGE_TYPE="webdav"
 $env:CINEWALL_WEBDAV_URL="http://127.0.0.1:5244/dav"
 $env:CINEWALL_WEBDAV_USERNAME="admin"
-$env:CINEWALL_WEBDAV_PASSWORD="密码"
+$env:CINEWALL_WEBDAV_PASSWORD="123456"
 ```
 
-然后 `POST /api/scan?reset=true`，应该看到和本地一样的 13 部片。
+然后 `POST /api/scan?reset=true`。
+
+> 注意：**切换存储来源一定要带 `reset=true`**，否则同一部片会同时存在本地路径和网盘路径两条记录。
 
 ## 四、再往后
 
