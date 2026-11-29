@@ -46,6 +46,12 @@ public class MediaItem {
     /** 本地缓存的文件名，如 tmdb-123.jpg / local-45.svg */
     private String posterFile;
 
+    /** TMDB 的横版剧照相对路径 */
+    private String tmdbBackdropPath;
+
+    /** 本地缓存的横版图文件名 */
+    private String backdropFile;
+
     private Double rating;
 
     private Long tmdbId;
@@ -128,6 +134,22 @@ public class MediaItem {
 
     public void setPosterFile(String posterFile) {
         this.posterFile = posterFile;
+    }
+
+    public String getBackdropFile() {
+        return backdropFile;
+    }
+
+    public void setBackdropFile(String backdropFile) {
+        this.backdropFile = backdropFile;
+    }
+
+    public String getTmdbBackdropPath() {
+        return tmdbBackdropPath;
+    }
+
+    public void setTmdbBackdropPath(String tmdbBackdropPath) {
+        this.tmdbBackdropPath = tmdbBackdropPath;
     }
 
     public Double getRating() {

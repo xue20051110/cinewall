@@ -84,6 +84,72 @@ public class PosterService {
         }
     }
 
+    /**
+     * 横版剧照：首页大图用。没有 TMDB 资源时生成一张 16:9 渐变占位图。
+     */
+    public String ensureBackdrop(MediaItem item) {
+        try {
+            if (item.getBackdropFile() != null && Files.exists(dir.resolve(item.getBackdropFile()))) {
+                return item.getBackdropFile();
+            }
+            String file = null;
+            if (props.tmdb().enabled() && item.getTmdbBackdropPath() != null) {
+                file = downloadBackdrop(item);
+            }
+            if (file == null) {
+                file = generateBackdropSvg(item);
+            }
+            return file;
+        } catch (Exception e) {
+            log.warn("backdrop generation failed for [{}]: {}", item.getTitle(), e.getMessage());
+            return null;
+        }
+    }
+
+    private String downloadBackdrop(MediaItem item) {
+        String relative = item.getTmdbBackdropPath();
+        String url = props.tmdb().backdropBaseUrl() + (relative.startsWith("/") ? relative : "/" + relative);
+        String fileName = "backdrop-" + item.getId() + ".jpg";
+        try {
+            byte[] bytes = http.get().uri(url).retrieve().body(byte[].class);
+            if (bytes == null || bytes.length < 512) {
+                return null;
+            }
+            Files.write(dir.resolve(fileName), bytes);
+            return fileName;
+        } catch (Exception e) {
+            log.warn("backdrop download failed: {} ({})", url, e.getMessage());
+            return null;
+        }
+    }
+
+    private String generateBackdropSvg(MediaItem item) throws IOException {
+        String fileName = "backdrop-" + item.getId() + ".svg";
+        int hue = Math.floorMod(Objects.hashCode(item.getTitle() + ":bd:" + item.getId()), 360);
+        String top = "hsl(" + hue + ", 38%, 22%)";
+        String bottom = "hsl(" + ((hue + 30) % 360) + ", 46%, 8%)";
+
+        StringBuilder svg = new StringBuilder(1024);
+        svg.append("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1280\" height=\"720\" viewBox=\"0 0 1280 720\">");
+        svg.append("<defs><linearGradient id=\"bg\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">")
+                .append("<stop offset=\"0%\" stop-color=\"").append(top).append("\"/>")
+                .append("<stop offset=\"100%\" stop-color=\"").append(bottom).append("\"/>")
+                .append("</linearGradient></defs>");
+        svg.append("<rect width=\"1280\" height=\"720\" fill=\"url(#bg)\"/>");
+        svg.append("<circle cx=\"1050\" cy=\"180\" r=\"260\" fill=\"rgba(255,255,255,0.04)\"/>");
+        svg.append("<text x=\"72\" y=\"600\" font-family=\"Segoe UI, Microsoft YaHei, sans-serif\"")
+                .append(" font-size=\"56\" font-weight=\"700\" fill=\"#ffffff\">")
+                .append(escape(item.getTitle())).append("</text>");
+        String footer = item.getReleaseYear() == null ? "本地资源" : item.getReleaseYear() + " · 本地资源";
+        svg.append("<text x=\"72\" y=\"648\" font-family=\"Segoe UI, Microsoft YaHei, sans-serif\"")
+                .append(" font-size=\"24\" fill=\"rgba(255,255,255,0.55)\">")
+                .append(escape(footer)).append("</text>");
+        svg.append("</svg>");
+
+        Files.writeString(dir.resolve(fileName), svg.toString(), StandardCharsets.UTF_8);
+        return fileName;
+    }
+
     private String generateSvg(MediaItem item) throws IOException {
         String fileName = "local-" + item.getId() + ".svg";
         int hue = Math.floorMod(Objects.hashCode(item.getTitle() + ":" + item.getId()), 360);

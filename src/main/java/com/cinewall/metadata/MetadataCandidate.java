@@ -12,6 +12,7 @@ public record MetadataCandidate(
         Integer year,
         String overview,
         String posterPath,
+        String backdropPath,
         Double rating,
         MediaType type) {
 }

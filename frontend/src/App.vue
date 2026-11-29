@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import GlowSearch from './components/GlowSearch.vue'
+import HeroCarousel from './components/HeroCarousel.vue'
 
 const items = ref([])
 const loading = ref(true)
@@ -15,6 +16,17 @@ const filtered = computed(() => {
   const q = query.value.trim().toLowerCase()
   if (!q) return items.value
   return items.value.filter((m) => (m.title || '').toLowerCase().includes(q))
+})
+
+/** 首屏横版大图：最多 6 部 */
+const heroItems = computed(() => items.value.slice(0, 6))
+
+const showHero = computed(() => !query.value.trim() && items.value.length > 3)
+
+/** 大图区之外的片子，按海报墙继续排 */
+const gridItems = computed(() => {
+  if (query.value.trim()) return filtered.value
+  return items.value.length > 6 ? items.value.slice(6) : items.value
 })
 
 onMounted(async () => {
@@ -120,8 +132,11 @@ function epLabel(file) {
         <p class="muted">没有片源？先跑一下 <code>scripts\fetch-sample-media.ps1</code> 拉几个示例视频。</p>
       </div>
 
-      <section v-else class="grid">
-        <article v-for="item in filtered" :key="item.id" class="card" @click="open(item)">
+      <template v-else>
+        <HeroCarousel v-if="showHero" :items="heroItems" @open="open" />
+
+        <section class="grid">
+          <article v-for="item in gridItems" :key="item.id" class="card" @click="open(item)">
           <div class="poster">
             <img v-if="item.posterUrl" :src="item.posterUrl" :alt="item.title" loading="lazy" />
             <div v-else class="poster-fallback">{{ item.title }}</div>
@@ -133,7 +148,8 @@ function epLabel(file) {
             {{ item.subtitle }}<span v-if="item.rating"> · ★ {{ item.rating.toFixed(1) }}</span>
           </p>
         </article>
-      </section>
+        </section>
+      </template>
     </main>
 
     <div v-if="detail" class="modal" @click.self="close">

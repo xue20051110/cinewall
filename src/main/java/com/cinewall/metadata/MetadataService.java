@@ -72,7 +72,7 @@ public class MetadataService {
         return new MetadataCandidate(null, parsed.title(), null, parsed.year(),
                 "未配置 TMDB API Key，当前展示的是本地文件名解析结果。"
                         + "在环境变量里设置 TMDB_API_KEY 后重新扫描，即可自动获取海报、简介与评分。",
-                null, null, type);
+                null, null, null, type);
     }
 
     private double score(ParsedName parsed, MetadataCandidate candidate) {

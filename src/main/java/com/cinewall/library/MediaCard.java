@@ -8,6 +8,7 @@ public record MediaCard(
         Integer year,
         String type,
         String posterUrl,
+        String backdropUrl,
         Double rating,
         long fileCount,
         String status,

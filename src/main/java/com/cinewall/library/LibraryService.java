@@ -137,6 +137,10 @@ public class LibraryService {
             item.setPosterFile(posters.ensure(item));
             items.save(item);
         }
+        if (item.getBackdropFile() == null) {
+            item.setBackdropFile(posters.ensureBackdrop(item));
+            items.save(item);
+        }
         return match.status();
     }
 
@@ -172,6 +176,7 @@ public class LibraryService {
             item.setOverview(candidate.overview());
             item.setRating(candidate.rating());
             item.setTmdbPosterPath(candidate.posterPath());
+            item.setTmdbBackdropPath(candidate.backdropPath());
             item.setType(candidate.type());
         } else if (candidate != null) {
             item.setOverview(candidate.overview());
@@ -216,8 +221,9 @@ public class LibraryService {
                 ? "共 " + fileCount + " 集"
                 : (item.getReleaseYear() == null ? "" : item.getReleaseYear() + " 年");
         String posterUrl = item.getPosterFile() == null ? null : "/posters/" + item.getPosterFile();
+        String backdropUrl = item.getBackdropFile() == null ? null : "/posters/" + item.getBackdropFile();
         return new MediaCard(item.getId(), item.getTitle(), item.getReleaseYear(),
-                item.getType().name(), posterUrl, item.getRating(), fileCount,
+                item.getType().name(), posterUrl, backdropUrl, item.getRating(), fileCount,
                 item.getStatus().name(), subtitle);
     }
 
