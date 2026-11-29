@@ -1,6 +1,6 @@
 <div align="center">
 
-# CineWall
+# 小雪影视墙（CineWall）
 
 **把网盘里的电影，变成一面属于你自己的影视墙。**
 

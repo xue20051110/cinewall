@@ -89,9 +89,9 @@ function epLabel(file) {
   <div class="app">
     <header class="topbar">
       <div class="brand">
-        <span class="logo">C</span>
+        <span class="logo">雪</span>
         <div class="brand-text">
-          <h1>CineWall</h1>
+          <h1>小雪影视墙</h1>
           <p>网盘影视墙 · Java + AI</p>
         </div>
       </div>

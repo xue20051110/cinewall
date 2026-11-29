@@ -1,7 +1,7 @@
 :root {
   color-scheme: dark;
   --bg: #0c0d11;
-  --bg-soft: #14161c;
+  --bg-soft: #15111f;
   --line: rgba(255, 255, 255, 0.08);
   --text: #f2f3f5;
   --muted: #8b90a0;
@@ -17,10 +17,21 @@ html,
 body {
   margin: 0;
   padding: 0;
-  background: var(--bg);
+  background-color: #030305;
   color: var(--text);
   font-family: 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+/* 上黑下紫的竖向渐变：固定在视口上，滚到哪儿底部都是那片紫 */
+body {
+  background-image:
+    radial-gradient(1000px 460px at 50% 104%, rgba(124, 58, 237, 0.20), transparent 60%),
+    radial-gradient(760px 380px at 88% -8%, rgba(99, 102, 241, 0.10), transparent 62%),
+    linear-gradient(180deg, #030305 0%, #050409 30%, #0c0817 62%, #1a1030 84%, #281746 100%);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  background-size: cover;
 }
 
 code {
@@ -33,10 +44,6 @@ code {
 
 .app {
   min-height: 100vh;
-  background:
-    radial-gradient(900px 400px at 10% -10%, rgba(255, 176, 46, 0.10), transparent 60%),
-    radial-gradient(700px 400px at 90% -20%, rgba(80, 120, 255, 0.12), transparent 60%),
-    var(--bg);
 }
 
 /* ---------- 顶栏 ---------- */
@@ -48,7 +55,7 @@ code {
   align-items: center;
   gap: 16px;
   padding: 14px 28px;
-  background: rgba(12, 13, 17, 0.82);
+  background: rgba(5, 4, 9, 0.72);
   backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--line);
 }
@@ -431,6 +438,10 @@ code {
 }
 
 @media (max-width: 680px) {
+  body {
+    background-attachment: scroll;
+  }
+
   .topbar {
     flex-wrap: wrap;
     gap: 10px;
