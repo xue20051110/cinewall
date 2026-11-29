@@ -3,6 +3,7 @@ package com.cinewall.storage;
 import com.cinewall.config.AppProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -19,6 +20,7 @@ import java.util.stream.Stream;
  * 本地磁盘实现：就是 M0 原来那套 Files.walk，搬到这里而已。
  */
 @Component
+@ConditionalOnProperty(prefix = "cinewall.storage", name = "type", havingValue = "local", matchIfMissing = true)
 public class LocalStorageProvider implements StorageProvider {
 
     private static final Logger log = LoggerFactory.getLogger(LocalStorageProvider.class);

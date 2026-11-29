@@ -10,7 +10,17 @@ public record AppProperties(
         String dataDir,
         long minFileSizeMb,
         List<String> videoExtensions,
-        Tmdb tmdb) {
+        Tmdb tmdb,
+        Storage storage,
+        Webdav webdav) {
+
+    /** local | webdav */
+    public record Storage(String type) {
+    }
+
+    /** OpenList 的 WebDAV 入口，比如 http://127.0.0.1:5244/dav */
+    public record Webdav(String url, String username, String password) {
+    }
 
     public record Tmdb(String apiKey, String baseUrl, String imageBaseUrl, String backdropBaseUrl,
                        String language, String proxyHost, Integer proxyPort) {

@@ -2,6 +2,8 @@ package com.cinewall.playback;
 
 import com.cinewall.library.MediaFile;
 import com.cinewall.library.MediaFileRepository;
+import com.cinewall.storage.PlayTarget;
+import com.cinewall.storage.StorageProvider;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpRange;
 import org.springframework.http.HttpStatus;
@@ -15,18 +17,24 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.RandomAccessFile;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * 播放：M0 直接流本地文件，手写 Range 支持（拖动进度条必需）。
+ * 播放：本地走零拷贝的文件流，网盘走后端代理转发。
  *
- * <p>M1 换成网盘直链后，这里会变成两条路：
- * 302 跳转（原生播放器） / 代理转发（浏览器，需要注入 UA/Referer）。
+ * <p>为什么网盘必须代理：直链通常要带 Basic 认证或 UA/Referer，
+ * 而浏览器 &lt;video&gt; 设不了请求头。代理也是最稳的做法（代价是流量过服务器）。
  */
 @RestController
 public class StreamController {
@@ -34,9 +42,13 @@ public class StreamController {
     private static final int BUFFER_SIZE = 64 * 1024;
 
     private final MediaFileRepository files;
+    private final StorageProvider storage;
+    private final HttpClient remoteHttp;
 
-    public StreamController(MediaFileRepository files) {
+    public StreamController(MediaFileRepository files, StorageProvider storage) {
         this.files = files;
+        this.storage = storage;
+        this.remoteHttp = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     }
 
     @GetMapping("/api/stream/{fileId}")
@@ -46,11 +58,20 @@ public class StreamController {
 
         MediaFile mediaFile = files.findById(fileId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "文件不存在"));
+        PlayTarget target = storage.resolve(mediaFile.getPath());
+        if (target.url().startsWith("file:")) {
+            return local(mediaFile, rangeHeader);
+        }
+        return remote(target, mediaFile, rangeHeader);
+    }
+
+    // ---------------------------------------------------------------- 本地
+
+    private ResponseEntity<StreamingResponseBody> local(MediaFile mediaFile, String rangeHeader) {
         Path path = Path.of(mediaFile.getPath());
         if (!Files.isReadable(path)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "源文件已被移动或删除");
         }
-
         long length;
         try {
             length = Files.size(path);
@@ -106,6 +127,68 @@ public class StreamController {
                 remaining -= read;
             }
             outputStream.flush();
+        }
+    }
+
+    // ---------------------------------------------------------------- 网盘
+
+    private ResponseEntity<StreamingResponseBody> remote(PlayTarget target, MediaFile mediaFile, String rangeHeader) {
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(target.url()))
+                .GET()
+                .timeout(Duration.ofSeconds(60));
+        target.headers().forEach(request::header);
+        if (rangeHeader != null && !rangeHeader.isBlank()) {
+            request.header(HttpHeaders.RANGE, rangeHeader);
+        }
+
+        HttpResponse<InputStream> upstream;
+        try {
+            upstream = remoteHttp.send(request.build(), HttpResponse.BodyHandlers.ofInputStream());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "请求被中断");
+        } catch (Exception e) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "无法连接存储：" + e.getMessage());
+        }
+
+        if (upstream.statusCode() >= 400) {
+            closeQuietly(upstream.body());
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "存储返回 HTTP " + upstream.statusCode());
+        }
+
+        var headers = upstream.headers();
+        MediaType contentType = headers.firstValue("content-type")
+                .map(value -> {
+                    try {
+                        return MediaType.parseMediaType(value);
+                    } catch (Exception e) {
+                        return mediaType(Path.of(mediaFile.getFileName()));
+                    }
+                })
+                .orElse(mediaType(Path.of(mediaFile.getFileName())));
+
+        StreamingResponseBody body = outputStream -> {
+            try (InputStream input = upstream.body()) {
+                input.transferTo(outputStream);
+                outputStream.flush();
+            }
+        };
+
+        var response = ResponseEntity.status(upstream.statusCode())
+                .contentType(contentType)
+                .header(HttpHeaders.ACCEPT_RANGES, "bytes");
+
+        headers.firstValueAsLong("content-length").ifPresent(response::contentLength);
+        headers.firstValue("content-range").ifPresent(value -> response.header(HttpHeaders.CONTENT_RANGE, value));
+
+        return response.body(body);
+    }
+
+    private static void closeQuietly(InputStream stream) {
+        try {
+            stream.close();
+        } catch (IOException ignored) {
+            // 忽略
         }
     }
 

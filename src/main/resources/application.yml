@@ -25,6 +25,13 @@ spring:
       max-file-size: 10MB
 
 cinewall:
+  # 存储来源：local（本地目录）| webdav（OpenList）
+  storage:
+    type: ${CINEWALL_STORAGE_TYPE:local}
+  webdav:
+    url: ${CINEWALL_WEBDAV_URL:http://127.0.0.1:5244/dav}
+    username: ${CINEWALL_WEBDAV_USERNAME:admin}
+    password: ${CINEWALL_WEBDAV_PASSWORD:}
   # 你的影视目录：本地文件夹（M0）→ 以后换成 OpenList 挂载点
   library-root: ${CINEWALL_LIBRARY_ROOT:./sample-media}
   data-dir: ./data
