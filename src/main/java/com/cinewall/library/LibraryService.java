@@ -6,20 +6,17 @@ import com.cinewall.metadata.MetadataService;
 import com.cinewall.metadata.PosterService;
 import com.cinewall.scan.FileNameParser;
 import com.cinewall.scan.ParsedName;
+import com.cinewall.storage.RemoteFile;
+import com.cinewall.storage.StorageProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Optional;
-import java.util.stream.Stream;
 
 /**
  * 扫描 + 入库 + 影视墙查询。
@@ -34,34 +31,30 @@ public class LibraryService {
     private final MediaFileRepository files;
     private final MetadataService metadata;
     private final PosterService posters;
+    private final StorageProvider storage;
 
     public LibraryService(AppProperties props,
                           MediaItemRepository items,
                           MediaFileRepository files,
                           MetadataService metadata,
-                          PosterService posters) {
+                          PosterService posters,
+                          StorageProvider storage) {
         this.props = props;
         this.items = items;
         this.files = files;
         this.metadata = metadata;
         this.posters = posters;
+        this.storage = storage;
     }
 
     public ScanResult scan() {
         long started = System.currentTimeMillis();
-        Path root = Path.of(props.libraryRoot()).toAbsolutePath().normalize();
-        if (!Files.isDirectory(root)) {
+        if (!storage.available()) {
             return new ScanResult(0, 0, 0, 0, 0, 0,
-                    "目录不存在：" + root + "。把电影放进去，或设置环境变量 CINEWALL_LIBRARY_ROOT。");
+                    "存储不可用：" + storage.label() + "。检查 CINEWALL_LIBRARY_ROOT，或稍后接入网盘。");
         }
 
-        List<Path> videos;
-        try (Stream<Path> walk = Files.walk(root, 8)) {
-            videos = walk.filter(Files::isRegularFile).filter(this::isVideo).toList();
-        } catch (IOException e) {
-            return new ScanResult(0, 0, 0, 0, 0, System.currentTimeMillis() - started,
-                    "遍历目录失败：" + e.getMessage());
-        }
+        List<RemoteFile> videos = storage.listVideos();
 
         long minBytes = Math.max(0, props.minFileSizeMb()) * 1024 * 1024;
         int scanned = 0;
@@ -71,16 +64,16 @@ public class LibraryService {
         int failed = 0;
         int unmatched = 0;
 
-        for (Path video : videos) {
+        for (RemoteFile video : videos) {
             scanned++;
             try {
-                long size = Files.size(video);
-                long mtime = Files.getLastModifiedTime(video).toMillis();
+                long size = video.size();
+                long mtime = video.modifiedAt();
                 if (size < minBytes) {
                     skipped++;
                     continue;
                 }
-                Optional<MediaFile> existing = files.findByPath(video.toString());
+                Optional<MediaFile> existing = files.findByPath(video.path());
                 if (existing.isPresent()) {
                     MediaFile file = existing.get();
                     if (file.getSize() == size && file.getModifiedAt() == mtime) {
@@ -93,13 +86,13 @@ public class LibraryService {
                     }
                     continue;
                 }
-                if (ingest(video, size, mtime) == MatchStatus.UNMATCHED) {
+                if (ingest(video.path(), video.name(), size, mtime) == MatchStatus.UNMATCHED) {
                     unmatched++;
                 }
                 added++;
             } catch (Exception e) {
                 failed++;
-                log.warn("ingest failed: {} ({})", video, e.getMessage());
+                log.warn("ingest failed: {} ({})", video.path(), e.getMessage());
             }
         }
 
@@ -118,15 +111,15 @@ public class LibraryService {
                 System.currentTimeMillis() - started, message.toString());
     }
 
-    private MatchStatus ingest(Path video, long size, long mtime) {
-        ParsedName parsed = FileNameParser.parse(video.getFileName().toString());
+    private MatchStatus ingest(String path, String fileName, long size, long mtime) {
+        ParsedName parsed = FileNameParser.parse(fileName);
         MetadataService.MatchResult match = metadata.match(parsed);
         MediaItem item = resolveItem(parsed, match);
 
         MediaFile file = new MediaFile();
         file.setMediaItemId(item.getId());
-        file.setPath(video.toString());
-        file.setFileName(video.getFileName().toString());
+        file.setPath(path);
+        file.setFileName(fileName);
         file.setSize(size);
         file.setModifiedAt(mtime);
         file.setSeason(parsed.season());
@@ -225,14 +218,5 @@ public class LibraryService {
         return new MediaCard(item.getId(), item.getTitle(), item.getReleaseYear(),
                 item.getType().name(), posterUrl, backdropUrl, item.getRating(), fileCount,
                 item.getStatus().name(), subtitle);
-    }
-
-    private boolean isVideo(Path path) {
-        String name = path.getFileName().toString().toLowerCase(Locale.ROOT);
-        int dot = name.lastIndexOf('.');
-        if (dot < 0) {
-            return false;
-        }
-        return props.videoExtensions().contains(name.substring(dot + 1));
     }
 }
