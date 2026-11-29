@@ -28,12 +28,12 @@ const model = defineModel({ type: String, default: '' })
       <div class="gs-search-icon">
         <svg
           xmlns="http://www.w3.org/2000/svg"
-          width="24"
+          width="22"
           viewBox="0 0 24 24"
           stroke-width="2"
           stroke-linejoin="round"
           stroke-linecap="round"
-          height="24"
+          height="22"
           fill="none"
         >
           <circle stroke="url(#gs-search)" r="8" cy="11" cx="11"></circle>
@@ -60,8 +60,8 @@ const model = defineModel({ type: String, default: '' })
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 314px;
-  height: 56px;
+  width: 272px;
+  height: 48px;
   /* 让 z-index:-1 的光晕层留在组件自己的层叠上下文里 */
   isolation: isolate;
 }
@@ -75,8 +75,8 @@ const model = defineModel({ type: String, default: '' })
   margin: auto;
   width: 100%;
   height: 100%;
-  max-width: 314px;
-  max-height: 70px;
+  max-width: 272px;
+  max-height: 60px;
   overflow: hidden;
   z-index: -1;
   border-radius: 12px;
@@ -86,13 +86,13 @@ const model = defineModel({ type: String, default: '' })
 .gs-input {
   background-color: #010201;
   border: none;
-  width: 301px;
-  height: 56px;
-  border-radius: 10px;
+  width: 258px;
+  height: 48px;
+  border-radius: 9px;
   color: white;
-  padding-left: 59px;
-  padding-right: 20px;
-  font-size: 18px;
+  padding-left: 51px;
+  padding-right: 18px;
+  font-size: 15px;
 }
 
 .gs-input::placeholder {
@@ -113,30 +113,30 @@ const model = defineModel({ type: String, default: '' })
 
 .gs-input-mask {
   pointer-events: none;
-  width: 100px;
-  height: 20px;
+  width: 86px;
+  height: 17px;
   position: absolute;
   background: linear-gradient(90deg, transparent, black);
-  top: 18px;
-  left: 70px;
+  top: 15px;
+  left: 60px;
 }
 
 .gs-pink-mask {
   pointer-events: none;
-  width: 30px;
-  height: 20px;
+  width: 26px;
+  height: 17px;
   position: absolute;
   background: #cf30aa;
-  top: 10px;
-  left: 5px;
-  filter: blur(20px);
+  top: 9px;
+  left: 4px;
+  filter: blur(17px);
   opacity: 0.8;
 }
 
 .gs-white {
-  max-height: 63px;
-  max-width: 307px;
-  border-radius: 10px;
+  max-height: 54px;
+  max-width: 263px;
+  border-radius: 9px;
   filter: blur(2px);
 }
 
@@ -165,9 +165,9 @@ const model = defineModel({ type: String, default: '' })
 }
 
 .gs-border {
-  max-height: 59px;
-  max-width: 303px;
-  border-radius: 11px;
+  max-height: 50px;
+  max-width: 260px;
+  border-radius: 9px;
   filter: blur(0.5px);
 }
 
@@ -189,8 +189,8 @@ const model = defineModel({ type: String, default: '' })
 }
 
 .gs-dark-border {
-  max-height: 65px;
-  max-width: 312px;
+  max-height: 56px;
+  max-width: 267px;
 }
 
 .gs-dark-border::before {
@@ -220,8 +220,8 @@ const model = defineModel({ type: String, default: '' })
   overflow: hidden;
   filter: blur(30px);
   opacity: 0.4;
-  max-height: 130px;
-  max-width: 354px;
+  max-height: 111px;
+  max-width: 303px;
 }
 
 .gs-glow::before {
@@ -242,7 +242,7 @@ const model = defineModel({ type: String, default: '' })
 
 .gs-search-icon {
   position: absolute;
-  left: 20px;
-  top: 15px;
+  left: 17px;
+  top: 12px;
 }
 </style>
