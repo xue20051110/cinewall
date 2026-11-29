@@ -64,25 +64,14 @@ code {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-width: 190px;
-}
-
-.logo {
-  width: 38px;
-  height: 38px;
-  display: grid;
-  place-items: center;
-  border-radius: 11px;
-  background: linear-gradient(135deg, var(--accent), #ff7a3d);
-  color: #1a1206;
-  font-weight: 800;
-  font-size: 20px;
+  min-width: 210px;
 }
 
 .brand-text h1 {
   margin: 0;
-  font-size: 17px;
-  letter-spacing: 0.4px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
 }
 
 .brand-text p {
@@ -115,15 +104,17 @@ code {
   padding: 0 18px;
   border: none;
   border-radius: 10px;
-  background: linear-gradient(135deg, var(--accent), #ff8a3d);
-  color: #1a1206;
+  background: #ffffff;
+  color: #111318;
   font-weight: 700;
   font-size: 13px;
   cursor: pointer;
-  transition: transform 0.15s, opacity 0.2s;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s, background 0.2s, opacity 0.2s;
 }
 
 .scan:hover:not(:disabled) {
+  background: #eef0f5;
   transform: translateY(-1px);
 }
 

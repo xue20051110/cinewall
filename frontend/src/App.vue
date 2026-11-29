@@ -89,7 +89,6 @@ function epLabel(file) {
   <div class="app">
     <header class="topbar">
       <div class="brand">
-        <span class="logo">雪</span>
         <div class="brand-text">
           <h1>小雪影视墙</h1>
           <p>网盘影视墙 · Java + AI</p>
@@ -101,7 +100,7 @@ function epLabel(file) {
       </button>
     </header>
 
-    <div v-if="!config.tmdbEnabled" class="notice">
+    <div v-if="!config.tmdbEnabled && items.some((i) => i.status !== 'MATCHED')" class="notice">
       未配置 <code>TMDB_API_KEY</code>，当前使用本地文件名解析（海报为自动生成）。配置后重新扫描即可获取真实海报与评分。
     </div>
 
