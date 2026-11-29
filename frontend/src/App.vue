@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import GlowSearch from './components/GlowSearch.vue'
 
 const items = ref([])
 const loading = ref(true)
@@ -94,7 +95,9 @@ function epLabel(file) {
           <p>网盘影视墙 · Java + AI</p>
         </div>
       </div>
-      <input v-model="query" class="search" type="search" placeholder="搜索片名…" />
+      <div class="topbar-search">
+        <GlowSearch v-model="query" placeholder="搜索片名…" />
+      </div>
       <button class="scan" :disabled="scanning" @click="scan">
         {{ scanning ? '扫描中…' : '扫描媒体库' }}
       </button>
