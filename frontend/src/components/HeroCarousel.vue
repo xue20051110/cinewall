@@ -29,7 +29,7 @@ function step() {
 }
 
 onMounted(() => {
-  timer = setInterval(step, 4200)
+  timer = setInterval(step, 2200)
 })
 
 onBeforeUnmount(() => {
