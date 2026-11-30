@@ -13,7 +13,20 @@ public record AppProperties(
         Tmdb tmdb,
         Storage storage,
         Webdav webdav,
-        Filter filter) {
+        Filter filter,
+        Ai ai) {
+
+    /**
+     * LLM 兜底：只在规则识别失败时调用。
+     * mode 为 api 时走云端（DeepSeek/智谱/OpenAI 都兼容），ollama 时走本地。
+     */
+    public record Ai(boolean enabled, String mode, String baseUrl, String apiKey, String model,
+                     int maxCallsPerScan) {
+
+        public boolean usable() {
+            return enabled && apiKey != null && !apiKey.isBlank() && !"unset".equals(apiKey);
+        }
+    }
 
     /** 影视内容过滤：分数低于 minScore 的文件不当作影视作品 */
     public record Filter(boolean enabled, int minScore, List<String> excludeDirs, List<String> excludeKeywords) {

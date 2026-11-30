@@ -41,16 +41,24 @@ public class MetadataService {
     private final MetadataProvider provider;
     private final AppProperties props;
     private final NameMappingRepository mappings;
+    private final AiTitleResolver ai;
     private final Map<String, MatchResult> cache = new ConcurrentHashMap<>();
     /** 按 query 缓存 TMDB 结果：同一部剧的几十集只会真的搜一次 */
     private final Map<String, List<MetadataCandidate>> searchCache = new ConcurrentHashMap<>();
     private static final int MAX_TITLE_CANDIDATES = 2;
     private static final int MAX_QUERY_VARIANTS = 3;
 
-    public MetadataService(MetadataProvider provider, AppProperties props, NameMappingRepository mappings) {
+    public MetadataService(MetadataProvider provider, AppProperties props,
+                           NameMappingRepository mappings, AiTitleResolver ai) {
         this.provider = provider;
         this.props = props;
         this.mappings = mappings;
+        this.ai = ai;
+    }
+
+    /** 每次扫描开始时重置 AI 调用预算，避免一次误配置烧掉额度 */
+    public void resetAiBudget() {
+        ai.resetBudget();
     }
 
     public record MatchResult(MetadataCandidate candidate, MatchStatus status, double score) {
@@ -113,6 +121,37 @@ public class MetadataService {
             if (score > bestScore) {
                 bestScore = score;
                 best = candidate;
+            }
+        }
+
+        // 3.5) 规则不够自信 → 让 LLM 兜底（只有配置了 key 才会走到这里）
+        if (bestScore < MATCH_THRESHOLD && ai.enabled()) {
+            List<String> guesses = ai.suggestTitles(titleCandidates.get(0), parsed.year(),
+                    String.join(" / ", titleCandidates));
+            if (!guesses.isEmpty()) {
+                log.info("AI 还原标题: {} -> {}", titleCandidates.get(0), guesses);
+                for (String guess : guesses) {
+                    pool.putAll(recall(TitleNormalizer.queries(guess), parsed.year(), type));
+                }
+                for (MetadataCandidate candidate : pool.values()) {
+                    double score = score(parsed, candidate, titleCandidates);
+                    if (score > bestScore) {
+                        bestScore = score;
+                        best = candidate;
+                    }
+                }
+            }
+            if ((best == null || bestScore < MATCH_THRESHOLD) && !pool.isEmpty()) {
+                var choice = ai.pick(titleCandidates.get(0), List.copyOf(pool.values()));
+                if (choice.isPresent()) {
+                    MetadataCandidate picked = pool.get(choice.get().tmdbId());
+                    if (picked != null) {
+                        log.info("AI 选定条目: {} -> {} (置信度 {})",
+                                titleCandidates.get(0), picked.title(), choice.get().confidence());
+                        best = picked;
+                        bestScore = Math.max(bestScore, 0.9);
+                    }
+                }
             }
         }
 

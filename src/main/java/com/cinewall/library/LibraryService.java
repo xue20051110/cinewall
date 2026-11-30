@@ -62,6 +62,7 @@ public class LibraryService {
      */
     public ScanResult scan(boolean reset) {
         long started = System.currentTimeMillis();
+        metadata.resetAiBudget();
         if (reset) {
             files.deleteAll();
             items.deleteAll();

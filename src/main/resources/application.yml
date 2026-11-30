@@ -45,6 +45,16 @@ cinewall:
     min-score: 3
     exclude-dirs: 我的备份,文件还原,夸克云解压,课程,xwechat_files
     exclude-keywords: 课程,教程,语法,单词,听力,四级,六级,考研,训练营,精讲,lecture,lesson,tutorial,nced,ncop,预告,花絮
+
+  # LLM 兜底：默认关闭。开启后只在规则识别失败时调用，结果会写进 name_mapping 缓存
+  # mode=api 需要 AI_API_KEY；mode=ollama 时 base-url 填 http://localhost:11434，key 随便填
+  ai:
+    enabled: ${AI_ENABLED:false}
+    mode: ${AI_MODE:api}
+    base-url: ${AI_BASE_URL:https://api.deepseek.com}
+    api-key: ${AI_API_KEY:}
+    model: ${AI_MODEL:deepseek-chat}
+    max-calls-per-scan: ${AI_MAX_CALLS:300}
   tmdb:
     # 去 https://www.themoviedb.org/settings/api 免费申请，留空则使用本地解析模式
     api-key: ${TMDB_API_KEY:}
@@ -61,3 +71,13 @@ logging:
   level:
     com.cinewall: INFO
     org.hibernate.SQL: WARN
+
+spring:
+  ai:
+    openai:
+      base-url: ${AI_BASE_URL:https://api.deepseek.com}
+      api-key: ${AI_API_KEY:unset}
+      chat:
+        options:
+          model: ${AI_MODEL:deepseek-chat}
+          temperature: 0

@@ -71,7 +71,8 @@ class WebDavStorageProviderTest {
                         "zh-CN", "", 0),
                 new AppProperties.Storage("webdav"),
                 new AppProperties.Webdav(baseUrl, "admin", "secret"),
-                new AppProperties.Filter(false, 0, List.of(), List.of()));
+                new AppProperties.Filter(false, 0, List.of(), List.of()),
+                new AppProperties.Ai(false, "api", "", "", "", 0));
         return new WebDavStorageProvider(props);
     }
 
