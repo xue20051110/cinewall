@@ -1,5 +1,6 @@
 package com.cinewall.metadata;
 
+import com.cinewall.ai.AiTitleResolver;
 import com.cinewall.config.AppProperties;
 import com.cinewall.library.MatchStatus;
 import com.cinewall.library.MediaType;

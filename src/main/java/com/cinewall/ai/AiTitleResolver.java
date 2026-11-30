@@ -1,12 +1,12 @@
-package com.cinewall.metadata;
+package com.cinewall.ai;
 
-import com.cinewall.config.AppProperties;
+import com.cinewall.metadata.MetadataCandidate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -20,25 +20,24 @@ import java.util.concurrent.atomic.AtomicInteger;
  *   <li><b>选择</b>：从 TMDB 候选池里挑出正确条目（不让模型自由生成，避免幻觉）</li>
  * </ol>
  *
- * <p>兼容任何 OpenAI 协议的服务：DeepSeek / 智谱 / 通义 / Ollama 本地模型，改 base-url 即可。
+ * <p>配置来源见 {@link AiConfigResolver}：环境变量优先，其次网页上填的加密配置。
  */
 @Service
 public class AiTitleResolver {
 
     private static final Logger log = LoggerFactory.getLogger(AiTitleResolver.class);
 
-    private final AppProperties.Ai cfg;
-    private final ChatClient chat;
+    private final AiConfigResolver resolver;
+    private final ChatClientFactory chatClientFactory;
     private final AtomicInteger calls = new AtomicInteger();
 
-    public AiTitleResolver(AppProperties props, ObjectProvider<ChatClient.Builder> builderProvider) {
-        this.cfg = props.ai();
-        ChatClient.Builder builder = builderProvider.getIfAvailable();
-        this.chat = builder == null ? null : builder.build();
+    public AiTitleResolver(AiConfigResolver resolver, ChatClientFactory chatClientFactory) {
+        this.resolver = resolver;
+        this.chatClientFactory = chatClientFactory;
     }
 
     public boolean enabled() {
-        return cfg != null && cfg.usable() && chat != null;
+        return resolver.resolve().enabled();
     }
 
     public void resetBudget() {
@@ -46,7 +45,7 @@ public class AiTitleResolver {
     }
 
     public boolean budgetLeft() {
-        return cfg != null && calls.get() < cfg.maxCallsPerScan();
+        return calls.get() < resolver.maxCallsPerScan();
     }
 
     public record TitleSuggestions(List<String> titles) {
@@ -55,16 +54,25 @@ public class AiTitleResolver {
     public record IdChoice(Long tmdbId, Double confidence) {
     }
 
+    private ChatClient client() {
+        AiConfigResolver.Effective effective = resolver.resolve();
+        if (!effective.enabled()) {
+            return null;
+        }
+        return chatClientFactory.create(effective.baseUrl(), effective.apiKey(), effective.model());
+    }
+
     /**
      * 把脏标题还原成几个可能的正式片名。
      */
     public List<String> suggestTitles(String rawTitle, Integer year, String context) {
-        if (!enabled() || !budgetLeft()) {
+        ChatClient chat = client();
+        if (chat == null || !budgetLeft()) {
             return List.of();
         }
         calls.incrementAndGet();
         try {
-            TitleSuggestions result = chat.prompt()
+            TitleSuggestions result = AiCalls.withTimeout(Duration.ofSeconds(25), () -> chat.prompt()
                     .system("""
                             你是中文影视资源识别助手。用户会给你一个被改乱的文件名或目录名
                             （例如防和谐插字、谐音替换、空格拆字、纯编号）。
@@ -82,7 +90,7 @@ public class AiTitleResolver {
                             .param("context", context == null ? "" : context)
                             .param("year", year == null ? "未知" : String.valueOf(year)))
                     .call()
-                    .entity(TitleSuggestions.class);
+                    .entity(TitleSuggestions.class), null);
 
             if (result == null || result.titles() == null) {
                 return List.of();
@@ -101,15 +109,15 @@ public class AiTitleResolver {
      * 从候选池里挑一个（让模型做选择题，而不是填空题）。
      */
     public Optional<IdChoice> pick(String rawTitle, List<MetadataCandidate> pool) {
-        if (!enabled() || !budgetLeft() || pool.isEmpty()) {
+        ChatClient chat = client();
+        if (chat == null || !budgetLeft() || pool.isEmpty()) {
             return Optional.empty();
         }
         calls.incrementAndGet();
         try {
             StringBuilder options = new StringBuilder();
             for (MetadataCandidate c : pool.stream().limit(12).toList()) {
-                options.append("- id=").append(c.externalId())
-                        .append(" | ").append(c.title());
+                options.append("- id=").append(c.externalId()).append(" | ").append(c.title());
                 if (c.originalTitle() != null && !c.originalTitle().isBlank()) {
                     options.append(" / ").append(c.originalTitle());
                 }
@@ -122,7 +130,7 @@ public class AiTitleResolver {
                 options.append('\n');
             }
 
-            IdChoice choice = chat.prompt()
+            IdChoice choice = AiCalls.withTimeout(Duration.ofSeconds(25), () -> chat.prompt()
                     .system("""
                             你是影视条目匹配助手。用户给你一个原始文件名和一组 TMDB 候选，
                             你要判断哪一条最可能是这个文件对应的作品。
@@ -138,7 +146,7 @@ public class AiTitleResolver {
                             .param("name", rawTitle)
                             .param("options", options.toString()))
                     .call()
-                    .entity(IdChoice.class);
+                    .entity(IdChoice.class), null);
 
             if (choice == null || choice.tmdbId() == null || choice.tmdbId() == 0L) {
                 return Optional.empty();

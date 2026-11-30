@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import GlowSearch from './components/GlowSearch.vue'
 import HeroCarousel from './components/HeroCarousel.vue'
+import AiSettingsModal from './components/AiSettingsModal.vue'
 
 const items = ref([])
 const loading = ref(true)
@@ -11,6 +12,7 @@ const detail = ref(null)
 const playing = ref(null)
 const toast = ref('')
 const config = ref({ tmdbEnabled: true, libraryRoot: '' })
+const showAi = ref(false)
 
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase()
@@ -28,6 +30,9 @@ const gridItems = computed(() => {
   if (query.value.trim()) return filtered.value
   return items.value.length > 6 ? items.value.slice(6) : items.value
 })
+
+/** 没识别出来的条目数：只有 >0 时才在导航栏显示「AI 识别」 */
+const unmatchedCount = computed(() => items.value.filter((i) => i.status !== 'MATCHED').length)
 
 onMounted(async () => {
   await Promise.all([loadConfig(), loadLibrary()])
@@ -110,6 +115,9 @@ function epLabel(file) {
       <div class="topbar-search">
         <GlowSearch v-model="query" placeholder="搜索片名…" />
       </div>
+      <button v-if="unmatchedCount > 0" class="ai-btn" @click="showAi = true">
+        AI 识别<span class="ai-badge">{{ unmatchedCount }}</span>
+      </button>
       <button class="scan" :disabled="scanning" @click="scan">
         {{ scanning ? '扫描中…' : '扫描媒体库' }}
       </button>
@@ -151,6 +159,8 @@ function epLabel(file) {
         </section>
       </template>
     </main>
+
+    <AiSettingsModal v-if="showAi" :unmatched="unmatchedCount" @close="showAi = false" @saved="showAi = false" />
 
     <div v-if="detail" class="modal" @click.self="close">
       <div class="sheet">
