@@ -119,11 +119,11 @@ async function loadLibrary() {
   }
 }
 
-async function scan() {
+async function scan(reset = false) {
   scanning.value = true
   toast.value = ''
   try {
-    await fetch('/api/scan?async=true', { method: 'POST' })
+    await fetch(`/api/scan?async=true&reset=${reset}`, { method: 'POST' })
     pollScan()
   } catch (e) {
     scanning.value = false
@@ -207,7 +207,10 @@ function epLabel(file) {
       <button v-if="unmatchedCount > 0" class="ai-btn" @click="showAi = true">
         AI 识别<span class="ai-badge">{{ unmatchedCount }}</span>
       </button>
-      <button class="scan" :disabled="scanning" @click="scan">
+      <button class="rescan" :disabled="scanning" title="清空后重新扫描（会重新刮削全部影片）" @click="scan(true)">
+        重扫
+      </button>
+      <button class="scan" :disabled="scanning" @click="scan()">
         {{ scanning ? '扫描中…' : '扫描媒体库' }}
       </button>
     </header>

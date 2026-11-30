@@ -125,6 +125,29 @@ code {
   font-weight: 700;
 }
 
+.rescan {
+  height: 44px;
+  padding: 0 14px;
+  margin-left: 10px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: transparent;
+  color: #c9ccd6;
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s;
+}
+
+.rescan:hover:not(:disabled) {
+  border-color: rgba(255, 176, 46, 0.6);
+  color: #ffb02e;
+}
+
+.rescan:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+
 .scan {
   margin-left: 10px;
   height: 44px;

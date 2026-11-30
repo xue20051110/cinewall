@@ -52,7 +52,7 @@ cinewall:
   filter:
     enabled: true
     min-score: 3
-    exclude-dirs: 我的备份,文件还原,夸克云解压,课程,xwechat_files
+    exclude-dirs: 我的备份,文件还原,夸克云解压,课程,xwechat_files,CET,四级,六级,考研,英语,试卷,讲义
     exclude-keywords: 课程,教程,语法,单词,听力,四级,六级,考研,训练营,精讲,lecture,lesson,tutorial,nced,ncop,预告,花絮
 
   # LLM 兜底：默认关闭。开启后只在规则识别失败时调用，结果会写进 name_mapping 缓存

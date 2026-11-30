@@ -13,4 +13,6 @@ public interface MediaItemRepository extends JpaRepository<MediaItem, Long> {
     Optional<MediaItem> findFirstByTitleAndReleaseYearAndType(String title, Integer releaseYear, MediaType type);
 
     Optional<MediaItem> findFirstByTitleAndType(String title, MediaType type);
+
+    Optional<MediaItem> findFirstByFolderKeyAndType(String folderKey, MediaType type);
 }

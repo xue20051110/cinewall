@@ -174,7 +174,7 @@ public class LibraryService {
         log.debug("ingest {} -> candidates={} episode={}-{}", fileName, candidates,
                 parsed.season(), parsed.episode());
         MetadataService.MatchResult match = metadata.match(effective, candidates);
-        MediaItem item = resolveItem(effective, match);
+        MediaItem item = resolveItem(effective, match, parentOf(path));
 
         MediaFile file = new MediaFile();
         file.setMediaItemId(item.getId());
@@ -197,7 +197,7 @@ public class LibraryService {
         return match.status();
     }
 
-    private MediaItem resolveItem(ParsedName parsed, MetadataService.MatchResult match) {
+    private MediaItem resolveItem(ParsedName parsed, MetadataService.MatchResult match, String folderKey) {
         MetadataCandidate candidate = match.candidate();
         boolean hasMetadata = candidate != null && candidate.externalId() != null;
 
@@ -211,6 +211,10 @@ public class LibraryService {
         if (hasMetadata) {
             item = items.findByTmdbId(candidate.externalId()).orElse(null);
         }
+        // 没匹配到元数据时，同一目录下的文件天然是同一部剧——不依赖 TMDB 也能正确分组
+        if (item == null && folderKey != null) {
+            item = items.findFirstByFolderKeyAndType(folderKey, type).orElse(null);
+        }
         if (item == null && title != null) {
             // 同一部剧的多集要聚到同一个条目上，所以这里必须按（标题 + 年份 + 类型）回查
             item = year != null
@@ -219,6 +223,7 @@ public class LibraryService {
         }
         if (item == null) {
             item = new MediaItem(type, title);
+            item.setFolderKey(folderKey);
         }
 
         if (hasMetadata) {
@@ -356,6 +361,14 @@ public class LibraryService {
                 .toList();
         return new MediaDetail(toCard(item, fileDtos.size()), item.getOriginalTitle(),
                 item.getOverview(), fileDtos);
+    }
+
+    private static String parentOf(String path) {
+        if (path == null) {
+            return null;
+        }
+        int slash = path.lastIndexOf('/');
+        return slash > 0 ? path.substring(0, slash) : null;
     }
 
     private static String joinGenres(List<Integer> ids) {

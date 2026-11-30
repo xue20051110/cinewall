@@ -60,6 +60,13 @@ public class MediaItem {
     @Column(length = 200)
     private String genreIds;
 
+    /**
+     * 来源目录（文件所在文件夹）。
+     * 同一目录下的剧集天然属于同一部剧，没刮削成功时用它分组，不依赖 TMDB。
+     */
+    @Column(length = 1024)
+    private String folderKey;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
     private MatchStatus status = MatchStatus.UNMATCHED;
@@ -162,6 +169,14 @@ public class MediaItem {
 
     public void setRating(Double rating) {
         this.rating = rating;
+    }
+
+    public String getFolderKey() {
+        return folderKey;
+    }
+
+    public void setFolderKey(String folderKey) {
+        this.folderKey = folderKey;
     }
 
     public String getGenreIds() {
