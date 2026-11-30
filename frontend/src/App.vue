@@ -9,7 +9,16 @@ const loading = ref(true)
 const scanning = ref(false)
 const query = ref('')
 const category = ref('all')
-const genre = ref(null)
+const genres = ref([])
+
+function toggleGenre(id) {
+  const i = genres.value.indexOf(id)
+  if (i >= 0) {
+    genres.value.splice(i, 1)
+  } else {
+    genres.value.push(id)
+  }
+}
 const detail = ref(null)
 const playing = ref(null)
 const toast = ref('')
@@ -69,7 +78,7 @@ const genreChips = computed(() => {
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase()
   return categoryItems.value.filter((m) => {
-    if (genre.value && !(m.genres || []).includes(genre.value)) return false
+    if (genres.value.length && !genres.value.some((g) => (m.genres || []).includes(g))) return false
     if (!q) return true
     return (m.title || '').toLowerCase().includes(q)
   })
@@ -79,7 +88,7 @@ const filtered = computed(() => {
 const heroItems = computed(() => items.value.slice(0, 6))
 
 const showHero = computed(() =>
-  !query.value.trim() && category.value === 'all' && !genre.value && items.value.length > 3
+  !query.value.trim() && category.value === 'all' && !genres.value.length && items.value.length > 3
 )
 
 const gridItems = computed(() => (showHero.value ? filtered.value.slice(6) : filtered.value))
@@ -252,23 +261,26 @@ function epLabel(file) {
           :key="c.key"
           class="side-item"
           :class="{ active: category === c.key }"
-          @click="category = c.key; genre = null"
+          @click="category = c.key; genres = []"
         >
           <span>{{ c.label }}</span>
           <span class="side-count">{{ c.count }}</span>
         </button>
 
         <template v-if="genreChips.length">
-          <p class="side-title">类型</p>
+          <div class="side-title-row">
+            <p class="side-title">类型</p>
+            <button v-if="genres.length" class="side-clear" @click="genres = []">清除</button>
+          </div>
           <div class="chips">
             <button
               v-for="g in genreChips"
               :key="g.id"
               class="chip"
-              :class="{ active: genre === g.id }"
-              @click="genre = genre === g.id ? null : g.id"
+              :class="{ active: genres.includes(g.id) }"
+              @click="toggleGenre(g.id)"
             >
-              {{ g.name }}
+              <span v-if="genres.includes(g.id)" class="chip-check">✓</span>{{ g.name }}
             </button>
           </div>
         </template>

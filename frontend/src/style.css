@@ -315,6 +315,28 @@ code {
   color: var(--muted);
 }
 
+.side-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: 10px;
+}
+
+.side-clear {
+  border: none;
+  background: none;
+  padding: 0;
+  color: #ffb02e;
+  font-size: 11.5px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.chip-check {
+  margin-right: 3px;
+  font-size: 10px;
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;
