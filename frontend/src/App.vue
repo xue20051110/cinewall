@@ -89,6 +89,17 @@ function play(file) {
   if (file) playing.value = file
 }
 
+async function copyName(name) {
+  if (!name) return
+  try {
+    await navigator.clipboard.writeText(name)
+    toast.value = '已复制文件名，去夸克搜索框粘贴即可定位'
+  } catch (e) {
+    toast.value = '复制失败'
+  }
+  setTimeout(() => (toast.value = ''), 4000)
+}
+
 function fmtSize(bytes) {
   if (!bytes) return ''
   const gb = bytes / 1024 / 1024 / 1024
@@ -201,7 +212,7 @@ function epLabel(file) {
               :href="f.locationUrl"
               target="_blank"
               rel="noreferrer"
-              title="在网盘中打开所在位置"
+              title="在 OpenList 中打开所在位置"
               @click.stop
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
@@ -210,6 +221,14 @@ function epLabel(file) {
               </svg>
               <span>位置</span>
             </a>
+            <button class="locate" title="复制文件名（可粘贴到夸克搜索框快速定位）" @click.stop="copyName(f.fileName)">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                   stroke-linecap="round" stroke-linejoin="round">
+                <rect x="9" y="9" width="12" height="12" rx="2"/>
+                <path d="M5 15V5a2 2 0 0 1 2-2h8"/>
+              </svg>
+              <span>复制名称</span>
+            </button>
             <span class="size">{{ fmtSize(f.size) }}</span>
           </li>
         </ul>

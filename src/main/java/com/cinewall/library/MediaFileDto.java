@@ -7,5 +7,6 @@ public record MediaFileDto(
         Integer episode,
         long size,
         String streamUrl,
-        String locationUrl) {
+        String locationUrl,
+        String path) {
 }

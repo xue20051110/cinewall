@@ -334,7 +334,7 @@ public class LibraryService {
                 .orElseThrow(() -> new NoSuchElementException("媒体不存在：" + id));
         List<MediaFileDto> fileDtos = files.findByMediaItemIdOrderBySeasonAscEpisodeAsc(id).stream()
                 .map(f -> new MediaFileDto(f.getId(), f.getFileName(), f.getSeason(), f.getEpisode(),
-                        f.getSize(), "/api/stream/" + f.getId(), storage.openUrl(f.getPath())))
+                        f.getSize(), "/api/stream/" + f.getId(), storage.openUrl(f.getPath()), f.getPath()))
                 .toList();
         return new MediaDetail(toCard(item, fileDtos.size()), item.getOriginalTitle(),
                 item.getOverview(), fileDtos);
