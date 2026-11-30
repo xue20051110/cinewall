@@ -139,15 +139,25 @@ public class LibraryService {
 
     private MatchStatus ingest(String path, String fileName, long size, long mtime) {
         ParsedName parsed = FileNameParser.parse(fileName);
-        // 文件名只有 S02E05 这种时，用父目录名兜底（真实网盘非常常见）
-        if (FolderHints.isWeakTitle(parsed.title())) {
-            String hint = FolderHints.showHint(path);
-            if (hint != null) {
-                parsed = new ParsedName(hint, parsed.year(), parsed.season(), parsed.episode());
+
+        // 标题候选：文件名优先，其次由近到远的父目录（真实习惯：片名往往在路径上）
+        List<String> candidates = new ArrayList<>();
+        if (!FolderHints.isWeakTitle(parsed.title())) {
+            candidates.add(parsed.title());
+        }
+        for (String hint : FolderHints.candidates(path)) {
+            if (!candidates.contains(hint)) {
+                candidates.add(hint);
             }
         }
-        MetadataService.MatchResult match = metadata.match(parsed);
-        MediaItem item = resolveItem(parsed, match);
+        if (candidates.isEmpty()) {
+            candidates.add(parsed.title());
+        }
+
+        ParsedName effective = new ParsedName(candidates.get(0), parsed.year(),
+                parsed.season(), parsed.episode());
+        MetadataService.MatchResult match = metadata.match(effective, candidates);
+        MediaItem item = resolveItem(effective, match);
 
         MediaFile file = new MediaFile();
         file.setMediaItemId(item.getId());

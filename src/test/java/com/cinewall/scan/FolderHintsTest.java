@@ -32,6 +32,20 @@ class FolderHintsTest {
     }
 
     @Test
+    void candidatesWalkUpThePath() {
+        var list = FolderHints.candidates(
+                "/已看/瑞克and莫蒂/瑞克和莫蒂(2013)/【高清剧集网发布 ColorTV】/第1季/第1集.mkv");
+        assertTrue(list.contains("瑞克和莫蒂"), list.toString());
+    }
+
+    @Test
+    void candidatesSkipSeasonAndBackupFolders() {
+        var list = FolderHints.candidates("/我的备份/盗火线/D 盗G线 (1995)/S01/E01.mkv");
+        assertFalse(list.contains("我的备份"));
+        assertTrue(list.contains("盗火线"), list.toString());
+    }
+
+    @Test
     void detectsWeakTitles() {
         assertTrue(FolderHints.isWeakTitle("S02E05"));
         assertTrue(FolderHints.isWeakTitle("E05"));

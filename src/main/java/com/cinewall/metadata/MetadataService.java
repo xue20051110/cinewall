@@ -42,6 +42,10 @@ public class MetadataService {
     private final AppProperties props;
     private final NameMappingRepository mappings;
     private final Map<String, MatchResult> cache = new ConcurrentHashMap<>();
+    /** 按 query 缓存 TMDB 结果：同一部剧的几十集只会真的搜一次 */
+    private final Map<String, List<MetadataCandidate>> searchCache = new ConcurrentHashMap<>();
+    private static final int MAX_TITLE_CANDIDATES = 2;
+    private static final int MAX_QUERY_VARIANTS = 3;
 
     public MetadataService(MetadataProvider provider, AppProperties props, NameMappingRepository mappings) {
         this.provider = provider;
@@ -53,39 +57,59 @@ public class MetadataService {
     }
 
     public MatchResult match(ParsedName parsed) {
+        return match(parsed, List.of(parsed.title()));
+    }
+
+    /**
+     * @param titleCandidates 标题候选，按可信度从高到低：文件名 → 最近的父目录 → 更远的目录
+     */
+    public MatchResult match(ParsedName parsed, List<String> titleCandidates) {
         MediaType type = parsed.isEpisode() ? MediaType.SHOW : MediaType.MOVIE;
-        String key = rawKey(parsed.title(), type);
-        return cache.computeIfAbsent(key, k -> doMatch(parsed, type));
+        List<String> candidates = (titleCandidates == null || titleCandidates.isEmpty())
+                ? List.of(parsed.title())
+                : titleCandidates;
+        String key = rawKey(candidates.get(0), type) + "#" + String.join(",", candidates);
+        return cache.computeIfAbsent(key, k -> doMatch(parsed, type, candidates));
     }
 
     private MatchResult doMatch(ParsedName parsed, MediaType type) {
+        return doMatch(parsed, type, List.of(parsed.title()));
+    }
+
+    private MatchResult doMatch(ParsedName parsed, MediaType type, List<String> titleCandidates) {
         if (!props.tmdb().enabled()) {
             return new MatchResult(localFallback(parsed, type), MatchStatus.GUESSED, 0.0);
         }
 
-        String key = rawKey(parsed.title(), type);
+        String key = rawKey(titleCandidates.get(0), type);
 
         // 1) 本地映射表：脏名字第二次出现直接命中
         Optional<NameMapping> remembered = mappings.findByRawKey(key);
         if (remembered.isPresent()) {
             NameMapping mapping = remembered.get();
-            log.debug("mapping hit: [{}] -> [{}]", parsed.title(), mapping.toCandidate().title());
+            log.debug("mapping hit: [{}] -> [{}]", titleCandidates.get(0), mapping.toCandidate().title());
             return new MatchResult(mapping.toCandidate(), MatchStatus.MATCHED, mapping.getConfidence());
         }
 
-        // 2) 多候选召回
-        List<String> queries = TitleNormalizer.queries(parsed.title());
-        Map<Long, MetadataCandidate> pool = recall(queries, parsed.year(), type);
+        // 2) 多候选召回：每个标题候选 × 每个清洗变体（数量受限，避免把 TMDB 打爆）
+        Map<Long, MetadataCandidate> pool = new LinkedHashMap<>();
+        List<String> limitedTitles = titleCandidates.size() > MAX_TITLE_CANDIDATES
+                ? titleCandidates.subList(0, MAX_TITLE_CANDIDATES)
+                : titleCandidates;
+        for (String title : limitedTitles) {
+            pool.putAll(recall(TitleNormalizer.queries(title), parsed.year(), type));
+        }
         if (pool.isEmpty()) {
-            // 年份经常把正确结果过滤掉，去掉年份再试一轮
-            pool = recall(queries, null, type);
+            for (String title : limitedTitles) {
+                pool.putAll(recall(TitleNormalizer.queries(title), null, type));
+            }
         }
 
-        // 3) 打分选优
+        // 3) 打分选优（候选越靠后权重越低）
         MetadataCandidate best = null;
         double bestScore = 0;
         for (MetadataCandidate candidate : pool.values()) {
-            double score = score(parsed, candidate);
+            double score = score(parsed, candidate, titleCandidates);
             if (score > bestScore) {
                 bestScore = score;
                 best = candidate;
@@ -93,8 +117,8 @@ public class MetadataService {
         }
 
         if (best == null || bestScore < GUESS_THRESHOLD) {
-            log.debug("no confident match for [{}] ({}) best={} pool={}",
-                    parsed.title(), parsed.year(), bestScore, pool.size());
+            log.debug("no confident match for {} ({}) best={} pool={}",
+                    titleCandidates, parsed.year(), bestScore, pool.size());
             return new MatchResult(null, MatchStatus.UNMATCHED, bestScore);
         }
 
@@ -102,21 +126,28 @@ public class MetadataService {
 
         // 4) 高置信度写回映射表，下次同名的脏文件不再联网
         if (status == MatchStatus.MATCHED) {
-            remember(key, parsed.title(), best, bestScore);
+            remember(key, titleCandidates.get(0), best, bestScore);
         }
         return new MatchResult(best, status, bestScore);
     }
 
     private Map<Long, MetadataCandidate> recall(List<String> queries, Integer year, MediaType type) {
         Map<Long, MetadataCandidate> pool = new LinkedHashMap<>();
-        for (String query : queries) {
-            for (MetadataCandidate candidate : provider.search(query, year, type)) {
+        int limit = Math.min(queries.size(), MAX_QUERY_VARIANTS);
+        for (int i = 0; i < limit; i++) {
+            String query = queries.get(i);
+            for (MetadataCandidate candidate : search(query, year, type)) {
                 if (candidate != null && candidate.externalId() != null) {
                     pool.putIfAbsent(candidate.externalId(), candidate);
                 }
             }
         }
         return pool;
+    }
+
+    private List<MetadataCandidate> search(String query, Integer year, MediaType type) {
+        String key = query + "|" + year + "|" + type;
+        return searchCache.computeIfAbsent(key, k -> provider.search(query, year, type));
     }
 
     private void remember(String key, String rawTitle, MetadataCandidate candidate, double confidence) {
@@ -136,12 +167,16 @@ public class MetadataService {
                 null, null, null, type);
     }
 
-    private double score(ParsedName parsed, MetadataCandidate candidate) {
+    private double score(ParsedName parsed, MetadataCandidate candidate, List<String> titleCandidates) {
         double byTitle = 0;
-        for (String query : TitleNormalizer.queries(parsed.title())) {
-            byTitle = Math.max(byTitle, Math.max(
-                    similarity(query, candidate.title()),
-                    similarity(query, candidate.originalTitle())));
+        for (int i = 0; i < titleCandidates.size(); i++) {
+            // 候选越靠后越不可信：文件名 1.0，最近的目录 0.94，再远递减
+            double weight = Math.max(0.7, 1.0 - i * 0.06);
+            for (String query : TitleNormalizer.queries(titleCandidates.get(i))) {
+                byTitle = Math.max(byTitle, weight * Math.max(
+                        similarity(query, candidate.title()),
+                        similarity(query, candidate.originalTitle())));
+            }
         }
         if (parsed.year() != null && candidate.year() != null) {
             int diff = Math.abs(parsed.year() - candidate.year());

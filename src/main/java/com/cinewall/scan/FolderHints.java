@@ -69,6 +69,45 @@ public final class FolderHints {
         return null;
     }
 
+    /**
+     * 把路径上所有"像片名"的目录按由近到远返回（最多 4 个）。
+     *
+     * <p>真实习惯是把资源存成 {@code 已看/盗火线/D 盗G线 (1995)/...}，
+     * 片名可能在任意一层，所以不能只取最近的一层。
+     */
+    public static java.util.List<String> candidates(String filePath) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (filePath == null || filePath.isBlank()) {
+            return out;
+        }
+        String[] parts = filePath.replace('\\', '/').split("/");
+        for (int i = parts.length - 2; i >= 0 && i >= parts.length - 7; i--) {
+            String raw = parts[i].trim();
+            if (raw.isEmpty() || raw.contains(":")) {
+                continue;
+            }
+            if (JUNK.matcher(raw).find()) {
+                continue;
+            }
+            if (SEASON_LIKE.matcher(raw).matches() || GENERIC.matcher(raw).matches()) {
+                continue;
+            }
+            String cleaned = clean(raw);
+            if (cleaned.isBlank()) {
+                continue;
+            }
+            String title = FileNameParser.parse(cleaned).title();
+            String value = (!title.isBlank() && !"未知影片".equals(title)) ? title : cleaned;
+            if (!out.contains(value)) {
+                out.add(value);
+            }
+            if (out.size() >= 4) {
+                break;
+            }
+        }
+        return out;
+    }
+
     /** 去掉目录名里的方括号内容和多余标点 */
     private static String clean(String raw) {
         String text = BRACKETS.matcher(raw).replaceAll(" ");
