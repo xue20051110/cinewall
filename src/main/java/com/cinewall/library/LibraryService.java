@@ -4,6 +4,7 @@ import com.cinewall.config.AppProperties;
 import com.cinewall.metadata.MetadataCandidate;
 import com.cinewall.metadata.MetadataService;
 import com.cinewall.metadata.PosterService;
+import com.cinewall.scan.ContentGate;
 import com.cinewall.scan.FileNameParser;
 import com.cinewall.scan.FolderHints;
 import com.cinewall.scan.ParsedName;
@@ -33,19 +34,22 @@ public class LibraryService {
     private final MetadataService metadata;
     private final PosterService posters;
     private final StorageProvider storage;
+    private final ContentGate gate;
 
     public LibraryService(AppProperties props,
                           MediaItemRepository items,
                           MediaFileRepository files,
                           MetadataService metadata,
                           PosterService posters,
-                          StorageProvider storage) {
+                          StorageProvider storage,
+                          ContentGate gate) {
         this.props = props;
         this.items = items;
         this.files = files;
         this.metadata = metadata;
         this.posters = posters;
         this.storage = storage;
+        this.gate = gate;
     }
 
     public ScanResult scan() {
@@ -77,6 +81,7 @@ public class LibraryService {
         int skipped = 0;
         int failed = 0;
         int unmatched = 0;
+        int filtered = 0;
 
         for (RemoteFile video : videos) {
             scanned++;
@@ -100,6 +105,10 @@ public class LibraryService {
                     }
                     continue;
                 }
+                if (gate.enabled() && !gate.accept(video)) {
+                    filtered++;
+                    continue;
+                }
                 if (ingest(video.path(), video.name(), size, mtime) == MatchStatus.UNMATCHED) {
                     unmatched++;
                 }
@@ -113,6 +122,9 @@ public class LibraryService {
         StringBuilder message = new StringBuilder("扫描完成：新识别 ").append(added).append(" 个文件");
         if (failed > 0) {
             message.append("，失败 ").append(failed).append(" 个");
+        }
+        if (filtered > 0) {
+            message.append("，跳过 ").append(filtered).append(" 个非影视文件");
         }
         if (unmatched > 0) {
             message.append("，").append(unmatched).append(" 个未匹配到元数据");

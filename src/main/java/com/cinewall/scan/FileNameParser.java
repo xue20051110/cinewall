@@ -20,6 +20,11 @@ public final class FileNameParser {
     private static final Pattern CN_EPISODE = Pattern.compile("第\\s*([0-9一二三四五六七八九十]+)\\s*[集话話]");
     private static final Pattern EP_ONLY =
             Pattern.compile("(?i)(?:^|[\\s._\\-\\[\\]])(?:ep|e)(\\d{1,4})(?=[\\s._\\-\\[\\]]|$)");
+    /** "Jigokuraku - 13" 这种结尾的集号 */
+    private static final Pattern DASH_EP = Pattern.compile("\\s+-\\s+(\\d{1,4})(?:-(\\d{1,4}))?\\s*$");
+    /** "EP18-21" / "EP05" 这种 */
+    private static final Pattern EP_RANGE =
+            Pattern.compile("(?i)(?:^|[\\s._\\-\\[])ep?(\\d{1,3})(?:-(\\d{1,3}))?(?=[\\s._\\-\\]]|$)");
     private static final Pattern BRACKETS = Pattern.compile("\\[[^\\]]*]|【[^】]*】|\\([^)]*\\)|（[^）]*）|\\{[^}]*}");
 
     private static final Pattern TAG_WORDS = Pattern.compile(
@@ -48,10 +53,13 @@ public final class FileNameParser {
 
         Integer season = null;
         Integer episode = null;
+        boolean markerAtStart = false;
         Matcher sxxexx = SXXEXX.matcher(work);
         if (sxxexx.find()) {
             season = Integer.parseInt(sxxexx.group(1));
             episode = Integer.parseInt(sxxexx.group(2));
+            // 文件名以季集号开头（S09E10 AMZN DDP5 1.mkv），说明片名不在文件名里
+            markerAtStart = sxxexx.start() == 0;
         } else {
             Matcher cnSeason = CN_SEASON.matcher(work);
             if (cnSeason.find()) {
@@ -65,6 +73,20 @@ public final class FileNameParser {
                 Matcher ep = EP_ONLY.matcher(work);
                 if (ep.find()) {
                     episode = Integer.parseInt(ep.group(1));
+                }
+            }
+            if (episode == null) {
+                Matcher dash = DASH_EP.matcher(work);
+                if (dash.find()) {
+                    episode = Integer.parseInt(dash.group(1));
+                    markerAtStart = dash.start() == 0;
+                }
+            }
+            if (episode == null) {
+                Matcher range = EP_RANGE.matcher(work);
+                if (range.find()) {
+                    episode = Integer.parseInt(range.group(1));
+                    markerAtStart = range.start() == 0;
                 }
             }
         }
@@ -94,6 +116,14 @@ public final class FileNameParser {
         if (cutCnEpisode.find()) {
             cut = Math.min(cut, cutCnEpisode.start());
         }
+        Matcher cutDash = DASH_EP.matcher(work);
+        if (cutDash.find()) {
+            cut = Math.min(cut, cutDash.start());
+        }
+        Matcher cutRange = EP_RANGE.matcher(work);
+        if (cutRange.find()) {
+            cut = Math.min(cut, cutRange.start());
+        }
         if (cut <= 0) {
             cut = work.length();
         }
@@ -106,6 +136,10 @@ public final class FileNameParser {
         }
         title = title.replaceAll("\\s+", " ").trim();
         title = title.replaceAll("^[-–—:：·,，.]+", "").replaceAll("[-–—:：·,，.]+$", "").trim();
+
+        if (markerAtStart) {
+            title = "";
+        }
 
         if (title.isBlank()) {
             title = "未知影片";

@@ -39,6 +39,12 @@ cinewall:
   # 接真实片库时建议改成 50，可以挡掉大量预告片和花絮。
   min-file-size-mb: 0
   video-extensions: mp4,mkv,avi,ts,m2ts,mov,wmv,flv,webm,m4v
+  # 影视内容过滤：避免把网课、教程、备份、录屏当成电影
+  filter:
+    enabled: true
+    min-score: 3
+    exclude-dirs: 我的备份,文件还原,夸克云解压,课程,xwechat_files
+    exclude-keywords: 课程,教程,语法,单词,听力,四级,六级,考研,训练营,精讲,lecture,lesson,tutorial
   tmdb:
     # 去 https://www.themoviedb.org/settings/api 免费申请，留空则使用本地解析模式
     api-key: ${TMDB_API_KEY:}

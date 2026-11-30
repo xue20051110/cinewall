@@ -24,6 +24,14 @@ public final class FolderHints {
             "(?i)^(video|videos|movie|movies|film|films|download|downloads|new folder"
                     + "|新建文件夹|未命名|临时|temp|tmp|我的备份|备份|文件还原|夸克云解压)$");
 
+    /** 目录名里出现这些，说明它是"资源描述"而不是片名 */
+    private static final Pattern JUNK = Pattern.compile(
+            "(?i)(\\d{3,4}p|\\b4k\\b|\\b8k\\b|remux|blu-?ray|web-?dl|webrip|hdtv|hdr|sdr"
+                    + "|ddp|amzn|nf|dsnp|内封|内嵌|外挂|字幕|简英|简中|双语|特效|原盘|高码"
+                    + "|重制|修复|合集|全集|第.{1,3}季|season|disc\\d|cd\\d)");
+
+    private static final Pattern BRACKETS = Pattern.compile("\\[[^\\]]*]|【[^】]*】|\\([^)]*\\)|（[^）]*）|\\{[^}]*}");
+
     private FolderHints() {
     }
 
@@ -35,18 +43,34 @@ public final class FolderHints {
             return null;
         }
         String[] parts = filePath.replace('\\', '/').split("/");
-        // parts[length-1] 是文件名，从它上面一层开始
-        for (int i = parts.length - 2; i >= 0 && i >= parts.length - 4; i--) {
-            String name = parts[i].trim();
-            if (name.isEmpty() || name.contains(":")) {
+        // parts[length-1] 是文件名，从它上面一层开始，最多往上找 6 层
+        for (int i = parts.length - 2; i >= 0 && i >= parts.length - 7; i--) {
+            String raw = parts[i].trim();
+            if (raw.isEmpty() || raw.contains(":")) {
                 continue;
             }
-            if (SEASON_LIKE.matcher(name).matches() || GENERIC.matcher(name).matches()) {
+            // 目录名本身是"资源描述"（【第九季】1080.SDR.AMZN高码...）时不能当片名
+            if (JUNK.matcher(raw).find()) {
                 continue;
             }
-            return name;
+            if (SEASON_LIKE.matcher(raw).matches() || GENERIC.matcher(raw).matches()) {
+                continue;
+            }
+            String cleaned = clean(raw);
+            if (!cleaned.isBlank()) {
+                return cleaned;
+            }
         }
         return null;
+    }
+
+    /** 去掉目录名里的方括号内容和多余标点 */
+    private static String clean(String raw) {
+        String text = BRACKETS.matcher(raw).replaceAll(" ");
+        text = text.replace('_', ' ').replace('.', ' ');
+        text = text.replaceAll("\\s+", " ").trim();
+        text = text.replaceAll("^[-–—:：·,，.]+", "").replaceAll("[-–—:：·,，.]+$", "").trim();
+        return text;
     }
 
     /**
@@ -64,6 +88,6 @@ public final class FolderHints {
         return t.matches("^s\\d{1,2}(e\\d{1,3})?$")
                 || t.matches("^e\\d{1,3}$")
                 || t.matches("^ep?\\d{1,3}$")
-                || t.matches("^\\d{1,3}$");
+                || t.matches("^\\d{1,4}$");
     }
 }

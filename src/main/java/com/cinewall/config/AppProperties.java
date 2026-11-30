@@ -12,7 +12,57 @@ public record AppProperties(
         List<String> videoExtensions,
         Tmdb tmdb,
         Storage storage,
-        Webdav webdav) {
+        Webdav webdav,
+        Filter filter) {
+
+    /** 影视内容过滤：分数低于 minScore 的文件不当作影视作品 */
+    public record Filter(boolean enabled, int minScore, List<String> excludeDirs, List<String> excludeKeywords) {
+
+        /**
+         * 内置黑名单：这些目录无论如何都不扫。
+         * 不依赖用户配置——开源给别人的时候，谁的网盘里都有备份、回收站、聊天记录。
+         */
+        private static final List<String> BUILTIN_SKIP = List.of(
+                "我的备份", "备份", "备份文件", "文件还原", "回收站", "手机备份", "相册备份",
+                "backup", "backups", "$recycle.bin", "system volume information",
+                "xwechat_files", "wechat files", "wechatfiles", "qq file", "qqfile",
+                "node_modules", ".git", "__pycache__");
+
+        /** 这个目录名是否应该整棵跳过（遍历阶段就要判断，否则会爬进微信备份这种深不见底的目录） */
+        public boolean skips(String name) {
+            if (name == null || name.isBlank()) {
+                return false;
+            }
+            String lower = name.toLowerCase(java.util.Locale.ROOT);
+            for (String builtin : BUILTIN_SKIP) {
+                if (lower.contains(builtin)) {
+                    return true;
+                }
+            }
+            if (excludeDirs == null) {
+                return false;
+            }
+            for (String dir : excludeDirs) {
+                if (dir != null && !dir.isBlank() && lower.contains(dir.toLowerCase(java.util.Locale.ROOT))) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** 路径里任意一段命中排除目录就跳过（本地目录用） */
+        public boolean skipsAnySegment(String path) {
+            if (path == null) {
+                return false;
+            }
+            for (String segment : path.replace('\\', '/').split("/")) {
+                if (skips(segment)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
 
     /** local | webdav */
     public record Storage(String type) {

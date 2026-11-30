@@ -60,6 +60,9 @@ public class LocalStorageProvider implements StorageProvider {
                 if (!isVideo(path)) {
                     continue;
                 }
+                if (props.filter().skipsAnySegment(path.toString())) {
+                    continue;
+                }
                 try {
                     out.add(new RemoteFile(path.toString(), path.getFileName().toString(),
                             Files.size(path), Files.getLastModifiedTime(path).toMillis()));

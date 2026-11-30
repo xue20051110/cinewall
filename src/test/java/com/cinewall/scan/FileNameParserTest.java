@@ -53,4 +53,27 @@ class FileNameParserTest {
         ParsedName parsed = FileNameParser.parse("a.mkv");
         assertEquals("a", parsed.title());
     }
+
+    @Test
+    void parsesDashEpisode() {
+        ParsedName parsed = FileNameParser.parse("Jigokuraku - 13.mkv");
+        assertEquals("Jigokuraku", parsed.title());
+        assertEquals(13, parsed.episode());
+    }
+
+    @Test
+    void parsesEpisodeRange() {
+        ParsedName parsed = FileNameParser.parse("2007 EP18-21 BD1080P English - BDYS.mkv");
+        assertEquals(18, parsed.episode());
+        assertTrue(parsed.isEpisode());
+    }
+
+    @Test
+    void episodeOnlyNameHasNoTitle() {
+        // 真实网盘里非常常见：S09E10 AMZN DDP5 1.mkv，片名在父目录上
+        ParsedName parsed = FileNameParser.parse("S09E10 AMZN DDP5 1.mkv");
+        assertEquals(9, parsed.season());
+        assertEquals(10, parsed.episode());
+        assertTrue(FolderHints.isWeakTitle(parsed.title()));
+    }
 }

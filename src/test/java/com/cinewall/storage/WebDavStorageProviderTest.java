@@ -70,7 +70,8 @@ class WebDavStorageProviderTest {
                         "https://image.tmdb.org/t/p/w500", "https://image.tmdb.org/t/p/w780",
                         "zh-CN", "", 0),
                 new AppProperties.Storage("webdav"),
-                new AppProperties.Webdav(baseUrl, "admin", "secret"));
+                new AppProperties.Webdav(baseUrl, "admin", "secret"),
+                new AppProperties.Filter(false, 0, List.of(), List.of()));
         return new WebDavStorageProvider(props);
     }
 

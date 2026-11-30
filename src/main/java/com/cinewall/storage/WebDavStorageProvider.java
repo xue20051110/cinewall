@@ -112,7 +112,10 @@ public class WebDavStorageProvider implements StorageProvider {
                     continue;
                 }
                 if (entry.directory()) {
-                    pending.add(entry.path());
+                    // 整棵跳过（我的备份 / 文件还原 / 夸克云解压 等），否则会爬进微信备份几万个小文件
+                    if (!props.filter().skips(fileName(entry.path()))) {
+                        pending.add(entry.path());
+                    }
                 } else if (isVideo(entry.path())) {
                     out.add(new RemoteFile(entry.path(), fileName(entry.path()),
                             entry.size(), entry.modifiedAt()));
