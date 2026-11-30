@@ -5,15 +5,19 @@ import com.cinewall.library.LibraryService;
 import com.cinewall.library.MediaCard;
 import com.cinewall.library.MediaDetail;
 import com.cinewall.library.RematchResult;
+import com.cinewall.library.ScanProgress;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 @RestController
 @RequestMapping("/api")
@@ -21,10 +25,13 @@ public class LibraryController {
 
     private final LibraryService library;
     private final AppProperties props;
+    private final ScanProgress progress;
+    private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
-    public LibraryController(LibraryService library, AppProperties props) {
+    public LibraryController(LibraryService library, AppProperties props, ScanProgress progress) {
         this.library = library;
         this.props = props;
+        this.progress = progress;
     }
 
     @GetMapping("/library")
@@ -39,8 +46,21 @@ public class LibraryController {
 
     /** 只重新识别未匹配的条目（配置完 AI 之后用，不用全量重扫） */
     @PostMapping("/library/rematch")
-    public RematchResult rematch() {
-        return library.rematch();
+    public RematchResult rematch(@RequestParam(defaultValue = "false") boolean async) {
+        if (!async) {
+            return library.rematch();
+        }
+        if (progress.running()) {
+            return new RematchResult(0, 0);
+        }
+        executor.submit(() -> {
+            try {
+                library.rematch();
+            } catch (Exception e) {
+                progress.fail("AI 识别失败：" + e.getMessage());
+            }
+        });
+        return new RematchResult(0, 0);
     }
 
     @GetMapping("/config")

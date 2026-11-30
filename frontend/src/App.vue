@@ -133,6 +133,13 @@ async function scan(reset = false) {
   }
 }
 
+/** AI 重新识别在后台跑：关掉弹窗，复用扫描进度条 */
+function onAiStarted() {
+  showAi.value = false
+  scanning.value = true
+  setTimeout(pollScan, 800)
+}
+
 async function pollScan() {
   try {
     const res = await fetch('/api/scan/status')
@@ -311,7 +318,7 @@ function epLabel(file) {
     </main>
     </div>
 
-    <AiSettingsModal v-if="showAi" :unmatched="unmatchedCount" @close="showAi = false" @saved="showAi = false" @refresh="loadLibrary" />
+    <AiSettingsModal v-if="showAi" :unmatched="unmatchedCount" @close="showAi = false" @saved="showAi = false" @refresh="loadLibrary" @ai-started="onAiStarted" />
 
     <div v-if="locationFile" class="loc-dialog" @click.self="locationFile = null">
       <div class="loc-sheet">

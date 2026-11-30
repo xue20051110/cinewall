@@ -274,11 +274,14 @@ public class LibraryService {
         int processed = 0;
         int matched = 0;
 
-        for (MediaItem item : items.findAll()) {
-            if (item.getStatus() == MatchStatus.MATCHED) {
-                continue;
-            }
+        List<MediaItem> targets = items.findAll().stream()
+                .filter(i -> i.getStatus() != MatchStatus.MATCHED)
+                .toList();
+        progress.startRematch(targets.size());
+
+        for (MediaItem item : targets) {
             processed++;
+            progress.tick();
             try {
                 List<String> candidates = new ArrayList<>();
                 if (!FolderHints.isWeakTitle(item.getTitle())) {
@@ -310,6 +313,7 @@ public class LibraryService {
             }
         }
         log.info("rematch done: processed={} matched={}", processed, matched);
+        progress.done("AI 识别完成：处理 " + processed + " 部，新识别 " + matched + " 部");
         return new RematchResult(processed, matched);
     }
 

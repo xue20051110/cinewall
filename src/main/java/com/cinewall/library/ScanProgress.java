@@ -54,6 +54,21 @@ public class ScanProgress {
         message = "正在识别影片…";
     }
 
+    /** AI 重新识别未匹配条目：复用 MATCHING 阶段，前端进度条不用改 */
+    public void startRematch(int totalItems) {
+        phase = Phase.MATCHING;
+        total = totalItems;
+        processed = 0;
+        added = 0;
+        filtered = 0;
+        failed = 0;
+        unmatched = 0;
+        message = "AI 正在重新识别…";
+        startedAt = Instant.now();
+        finishedAt = null;
+        counter.set(0);
+    }
+
     public void tick() {
         processed = counter.incrementAndGet();
     }

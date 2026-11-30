@@ -4,7 +4,7 @@ import { computed, onMounted, ref } from 'vue'
 const props = defineProps({
   unmatched: { type: Number, default: 0 }
 })
-const emit = defineEmits(['close', 'saved', 'refresh'])
+const emit = defineEmits(['close', 'saved', 'refresh', 'ai-started'])
 
 const PRESETS = [
   { id: 'deepseek', name: 'DeepSeek', baseUrl: 'https://api.deepseek.com', model: 'deepseek-chat',
@@ -101,19 +101,9 @@ async function save() {
 }
 
 async function rematch() {
-  rematching.value = true
-  rematchResult.value = null
-  error.value = ''
-  try {
-    const res = await fetch('/api/library/rematch', { method: 'POST' })
-    if (!res.ok) throw new Error('重新识别失败')
-    rematchResult.value = await res.json()
-    emit('refresh')
-  } catch (e) {
-    error.value = e.message
-  } finally {
-    rematching.value = false
-  }
+  // 后台跑，立刻关窗口，前端用扫描进度条显示
+  await fetch('/api/library/rematch?async=true', { method: 'POST' })
+  emit('ai-started')
 }
 
 async function clear() {
@@ -152,12 +142,10 @@ async function clear() {
         </div>
 
         <div v-if="current.configured" class="rematch-box">
-          <button class="primary wide" :disabled="rematching" @click="rematch">
-            {{ rematching ? '识别中，请稍候…' : `用 AI 重新识别这 ${unmatched} 部` }}
+          <button class="primary wide" @click="rematch">
+            用 AI 重新识别这 {{ unmatched }} 部
           </button>
-          <p v-if="rematchResult" class="test ok">
-            ✓ 处理 {{ rematchResult.processed }} 部，新识别 {{ rematchResult.matched }} 部
-          </p>
+          <p class="rematch-hint">点完可以直接关掉这个窗口，识别在后台进行，完成后右下角会提示。</p>
         </div>
 
         <div class="presets">
@@ -444,6 +432,12 @@ h2 {
 
 .rematch-box {
   margin: 0 0 16px;
+}
+
+.rematch-hint {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  color: #8b90a0;
 }
 
 .primary.wide {
