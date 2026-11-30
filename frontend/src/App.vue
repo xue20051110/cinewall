@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import GlowSearch from './components/GlowSearch.vue'
 import HeroCarousel from './components/HeroCarousel.vue'
 import AiSettingsModal from './components/AiSettingsModal.vue'
@@ -25,6 +25,13 @@ const toast = ref('')
 const config = ref({ tmdbEnabled: true, libraryRoot: '' })
 const showAi = ref(false)
 const locationFile = ref(null)
+
+/** 有任何弹层打开时锁住页面滚动，避免滚轮穿透到后面的海报墙 */
+const anyOverlay = computed(() => !!(detail.value || playing.value || showAi.value || locationFile.value))
+
+watch(anyOverlay, (open) => {
+  document.body.style.overflow = open ? 'hidden' : ''
+})
 const progress = ref(null)
 const scanMenuOpen = ref(false)
 
