@@ -35,6 +35,7 @@ public class LibraryService {
     private final PosterService posters;
     private final StorageProvider storage;
     private final ContentGate gate;
+    private final ScanProgress progress;
 
     public LibraryService(AppProperties props,
                           MediaItemRepository items,
@@ -42,7 +43,8 @@ public class LibraryService {
                           MetadataService metadata,
                           PosterService posters,
                           StorageProvider storage,
-                          ContentGate gate) {
+                          ContentGate gate,
+                          ScanProgress progress) {
         this.props = props;
         this.items = items;
         this.files = files;
@@ -50,6 +52,7 @@ public class LibraryService {
         this.posters = posters;
         this.storage = storage;
         this.gate = gate;
+        this.progress = progress;
     }
 
     public ScanResult scan() {
@@ -63,17 +66,20 @@ public class LibraryService {
     public ScanResult scan(boolean reset) {
         long started = System.currentTimeMillis();
         metadata.resetAiBudget();
+        progress.startListing();
         if (reset) {
             files.deleteAll();
             items.deleteAll();
             log.info("library reset: 已清空 media_item / media_file");
         }
         if (!storage.available()) {
-            return new ScanResult(0, 0, 0, 0, 0, 0,
-                    "存储不可用：" + storage.label() + "。检查 CINEWALL_LIBRARY_ROOT，或稍后接入网盘。");
+            String reason = "存储不可用：" + storage.label() + "。检查 CINEWALL_LIBRARY_ROOT，或稍后接入网盘。";
+            progress.fail(reason);
+            return new ScanResult(0, 0, 0, 0, 0, 0, reason);
         }
 
         List<RemoteFile> videos = storage.listVideos();
+        progress.startMatching(videos.size());
 
         long minBytes = Math.max(0, props.minFileSizeMb()) * 1024 * 1024;
         int scanned = 0;
@@ -86,6 +92,7 @@ public class LibraryService {
 
         for (RemoteFile video : videos) {
             scanned++;
+            progress.tick();
             try {
                 long size = video.size();
                 long mtime = video.modifiedAt();
@@ -134,6 +141,8 @@ public class LibraryService {
             }
         }
 
+        progress.stats(added, filtered, failed, unmatched);
+        progress.done(message.toString());
         return new ScanResult(scanned, added, updated, skipped, failed,
                 System.currentTimeMillis() - started, message.toString());
     }

@@ -16,6 +16,7 @@ const toast = ref('')
 const config = ref({ tmdbEnabled: true, libraryRoot: '' })
 const showAi = ref(false)
 const locationFile = ref(null)
+const progress = ref(null)
 
 /** TMDB 类型 id → 中文名（电影、剧集、动漫通用） */
 const GENRE_NAMES = {
@@ -88,6 +89,17 @@ const unmatchedCount = computed(() => items.value.filter((i) => i.status !== 'MA
 onMounted(async () => {
   await Promise.all([loadConfig(), loadLibrary()])
   loading.value = false
+  // 页面刷新时如果后台正在扫描，继续显示进度
+  try {
+    const res = await fetch('/api/scan/status')
+    progress.value = await res.json()
+    if (progress.value.running) {
+      scanning.value = true
+      pollScan()
+    }
+  } catch (e) {
+    /* 忽略 */
+  }
 })
 
 async function loadConfig() {
@@ -109,15 +121,30 @@ async function loadLibrary() {
 
 async function scan() {
   scanning.value = true
+  toast.value = ''
   try {
-    const res = await fetch('/api/scan', { method: 'POST' })
-    const result = await res.json()
-    toast.value = result.message
-    await loadLibrary()
+    await fetch('/api/scan?async=true', { method: 'POST' })
+    pollScan()
   } catch (e) {
-    toast.value = '扫描失败：' + e.message
-  } finally {
     scanning.value = false
+    toast.value = '扫描启动失败：' + e.message
+  }
+}
+
+async function pollScan() {
+  try {
+    const res = await fetch('/api/scan/status')
+    progress.value = await res.json()
+  } catch (e) {
+    scanning.value = false
+    return
+  }
+  if (progress.value.running) {
+    setTimeout(pollScan, 900)
+  } else {
+    scanning.value = false
+    await loadLibrary()
+    toast.value = progress.value.message
     setTimeout(() => (toast.value = ''), 6000)
   }
 }
@@ -224,6 +251,19 @@ function epLabel(file) {
       </aside>
 
       <main class="content">
+      <div v-if="progress && progress.running" class="scan-bar">
+        <div
+          class="scan-bar-fill"
+          :style="{ width: (progress.phase === 'MATCHING' ? Math.max(progress.percent, 2) : 12) + '%' }"
+        ></div>
+        <div class="scan-bar-text">
+          <template v-if="progress.phase === 'LISTING'">正在遍历网盘目录…</template>
+          <template v-else>
+            识别中 {{ progress.processed }} / {{ progress.total }} · 已入库 {{ progress.added }}
+            <span v-if="progress.filtered">· 跳过 {{ progress.filtered }}</span>
+          </template>
+        </div>
+      </div>
       <div v-if="loading" class="hint">加载中…</div>
 
       <div v-else-if="items.length === 0" class="empty">
