@@ -258,6 +258,8 @@ public class MetadataService {
                 byTitle -= 0.15;
             }
         }
+        // 连上映日期都没有的条目，多半是 TMDB 里的重复/占位条目，压一压分数
+        byTitle += candidate.year() == null ? -0.08 : 0.02;
         return Math.max(0, Math.min(1, byTitle));
     }
 

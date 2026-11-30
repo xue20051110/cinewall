@@ -134,8 +134,13 @@ public class LibraryService {
         }
 
         int merged = mergeDuplicates();
+        // 增量扫描会跳过已入库文件，之前失败的条目永远没机会重试——这里补一刀
+        int retried = retryUnmatched(100);
 
         StringBuilder message = new StringBuilder("扫描完成：新识别 ").append(added).append(" 个文件");
+        if (retried > 0) {
+            message.append("，重试识别 ").append(retried).append(" 条");
+        }
         if (merged > 0) {
             message.append("，合并重复 ").append(merged).append(" 条");
         }
@@ -159,6 +164,55 @@ public class LibraryService {
         progress.done(message.toString());
         return new ScanResult(scanned, added, updated, skipped, failed,
                 System.currentTimeMillis() - started, message.toString());
+    }
+
+    /** 只对未匹配条目重新跑一次识别（不重建文件），返回新识别成功的条数 */
+    public int retryUnmatched(int limit) {
+        metadata.clearCaches();
+        int processed = 0;
+        int matched = 0;
+        for (MediaItem item : items.findAll()) {
+            if (item.getStatus() == MatchStatus.MATCHED) {
+                continue;
+            }
+            if (processed >= limit) {
+                break;
+            }
+            processed++;
+            if (rematchOne(item)) {
+                matched++;
+            }
+        }
+        return matched;
+    }
+
+    private boolean rematchOne(MediaItem item) {
+        try {
+            List<String> candidates = new ArrayList<>();
+            if (!FolderHints.isWeakTitle(item.getTitle())) {
+                candidates.add(item.getTitle());
+            }
+            for (MediaFile file : files.findByMediaItemIdOrderBySeasonAscEpisodeAsc(item.getId())) {
+                if (file.getPath() == null) {
+                    continue;
+                }
+                for (String hint : FolderHints.candidates(file.getPath())) {
+                    if (!candidates.contains(hint)) {
+                        candidates.add(hint);
+                    }
+                }
+            }
+            if (candidates.isEmpty()) {
+                candidates.add(item.getTitle());
+            }
+            ParsedName parsed = new ParsedName(candidates.get(0), item.getReleaseYear(), null, null);
+            MetadataService.MatchResult match = metadata.match(parsed, candidates);
+            return match.candidate() != null && match.status() != MatchStatus.UNMATCHED
+                    && applyMetadata(item, match);
+        } catch (Exception e) {
+            log.warn("rematch failed for [{}]: {}", item.getTitle(), e.getMessage());
+            return false;
+        }
     }
 
     /**
@@ -330,34 +384,8 @@ public class LibraryService {
         for (MediaItem item : targets) {
             processed++;
             progress.tick();
-            try {
-                List<String> candidates = new ArrayList<>();
-                if (!FolderHints.isWeakTitle(item.getTitle())) {
-                    candidates.add(item.getTitle());
-                }
-                for (MediaFile file : files.findByMediaItemIdOrderBySeasonAscEpisodeAsc(item.getId())) {
-                    if (file.getPath() == null) {
-                        continue;
-                    }
-                    for (String hint : FolderHints.candidates(file.getPath())) {
-                        if (!candidates.contains(hint)) {
-                            candidates.add(hint);
-                        }
-                    }
-                }
-                if (candidates.isEmpty()) {
-                    candidates.add(item.getTitle());
-                }
-
-                ParsedName parsed = new ParsedName(candidates.get(0), item.getReleaseYear(), null, null);
-                MetadataService.MatchResult match = metadata.match(parsed, candidates);
-                if (match.candidate() != null && match.status() != MatchStatus.UNMATCHED) {
-                    if (applyMetadata(item, match)) {
-                        matched++;
-                    }
-                }
-            } catch (Exception e) {
-                log.warn("rematch failed for [{}]: {}", item.getTitle(), e.getMessage());
+            if (rematchOne(item)) {
+                matched++;
             }
         }
         int merged = mergeDuplicates();
