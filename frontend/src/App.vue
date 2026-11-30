@@ -195,6 +195,21 @@ function epLabel(file) {
           >
             <span class="ep">{{ epLabel(f) || '正片' }}</span>
             <span class="name">{{ f.fileName }}</span>
+            <a
+              v-if="f.locationUrl"
+              class="locate"
+              :href="f.locationUrl"
+              target="_blank"
+              rel="noreferrer"
+              title="在网盘中打开所在位置"
+              @click.stop
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                   stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>
+              </svg>
+              <span>位置</span>
+            </a>
             <span class="size">{{ fmtSize(f.size) }}</span>
           </li>
         </ul>

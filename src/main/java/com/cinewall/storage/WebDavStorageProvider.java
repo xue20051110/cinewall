@@ -148,6 +148,32 @@ public class WebDavStorageProvider implements StorageProvider {
         return new PlayTarget(urlOf(path), Map.of("Authorization", authorization), false, null);
     }
 
+    /**
+     * OpenList 的网页界面里，/dav/夸克/xxx 对应 /夸克/xxx。
+     * 这里返回"所在目录"的地址，方便用户点过去看文件。
+     */
+    @Override
+    public String openUrl(String path) {
+        try {
+            URI baseUri = URI.create(base);
+            String origin = baseUri.getScheme() + "://" + baseUri.getRawAuthority();
+            String uiBase = basePath.startsWith("/dav") ? basePath.substring(4) : basePath;
+            // 挂载目录名可能是中文（/夸克），统一百分号编码，避免 URL 里出现原始汉字
+            uiBase = encodePath(uiBase);
+            String parent = path;
+            int slash = parent.lastIndexOf('/');
+            if (slash > 0) {
+                parent = parent.substring(0, slash);
+            } else {
+                parent = "/";
+            }
+            return origin + uiBase + encodePath(parent) + "/";
+        } catch (Exception e) {
+            log.warn("生成 openUrl 失败: {}", path);
+            return null;
+        }
+    }
+
     // ---------------------------------------------------------------- WebDAV
 
     private List<DavEntry> propfind(String path, int depth) {

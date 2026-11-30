@@ -30,4 +30,12 @@ public interface StorageProvider {
 
     /** 换一个可播放地址（本地是 file://，网盘是带时效的直链） */
     PlayTarget resolve(String path);
+
+    /**
+     * 这个文件在存储的 Web 界面里的位置（用于"打开所在目录"）。
+     * 本地文件没有可打开的网页，返回 null。
+     */
+    default String openUrl(String path) {
+        return null;
+    }
 }
