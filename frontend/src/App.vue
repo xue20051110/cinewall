@@ -207,7 +207,6 @@ function epLabel(file) {
       <div class="brand">
         <div class="brand-text">
           <h1>小雪影视墙</h1>
-          <p>网盘影视墙 · Java + AI</p>
         </div>
       </div>
       <div class="topbar-search">
