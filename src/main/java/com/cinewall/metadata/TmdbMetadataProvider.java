@@ -76,9 +76,16 @@ public class TmdbMetadataProvider implements MetadataProvider {
             }
             Double rating = node.hasNonNull("vote_average") ? node.get("vote_average").asDouble() : null;
             Double popularity = node.hasNonNull("popularity") ? node.get("popularity").asDouble() : null;
+            List<Integer> genreIds = new ArrayList<>();
+            JsonNode genres = node.get("genre_ids");
+            if (genres != null && genres.isArray()) {
+                for (JsonNode g : genres) {
+                    genreIds.add(g.asInt());
+                }
+            }
             out.add(new MetadataCandidate(id, title, original, releaseYear,
                     text(node, "overview"), text(node, "poster_path"), text(node, "backdrop_path"),
-                    rating, type, popularity));
+                    rating, type, popularity, genreIds));
         }
         return out;
     }

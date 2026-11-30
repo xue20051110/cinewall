@@ -2,6 +2,8 @@ package com.cinewall.library;
 
 import java.util.List;
 
+import java.util.List;
+
 public record MediaCard(
         Long id,
         String title,
@@ -12,5 +14,6 @@ public record MediaCard(
         Double rating,
         long fileCount,
         String status,
-        String subtitle) {
+        String subtitle,
+        List<Integer> genres) {
 }

@@ -35,11 +35,19 @@ onMounted(() => {
 onBeforeUnmount(() => {
   clearInterval(timer)
 })
+
+/** 鼠标滚轮在横幅上时，横向滚动而不是滚动页面 */
+function onWheel(event) {
+  const el = track.value
+  if (!el || el.scrollWidth <= el.clientWidth) return
+  event.preventDefault()
+  el.scrollLeft += event.deltaY
+}
 </script>
 
 <template>
   <section class="hero" @mouseenter="paused = true" @mouseleave="paused = false">
-    <div ref="track" class="hero-track">
+    <div ref="track" class="hero-track" @wheel="onWheel">
       <article
         v-for="item in items"
         :key="item.id"
@@ -81,7 +89,7 @@ onBeforeUnmount(() => {
 
 .hero-card {
   position: relative;
-  flex: 0 0 30.5%;
+  flex: 0 0 36%;
   aspect-ratio: 16 / 9;
   border-radius: 14px;
   overflow: hidden;

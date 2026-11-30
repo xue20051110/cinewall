@@ -56,6 +56,10 @@ public class MediaItem {
 
     private Long tmdbId;
 
+    /** TMDB 类型 id，逗号分隔，如 "16,35"（16=动画） */
+    @Column(length = 200)
+    private String genreIds;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
     private MatchStatus status = MatchStatus.UNMATCHED;
@@ -158,6 +162,14 @@ public class MediaItem {
 
     public void setRating(Double rating) {
         this.rating = rating;
+    }
+
+    public String getGenreIds() {
+        return genreIds;
+    }
+
+    public void setGenreIds(String genreIds) {
+        this.genreIds = genreIds;
     }
 
     public Long getTmdbId() {

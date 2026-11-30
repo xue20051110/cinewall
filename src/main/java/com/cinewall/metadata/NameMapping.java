@@ -12,6 +12,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
 import java.time.Instant;
+import java.util.List;
 
 /**
  * 脏名字 → 元数据的映射缓存。
@@ -51,6 +52,9 @@ public class NameMapping {
     private String backdropPath;
     private Double rating;
 
+    @Column(length = 200)
+    private String genreIds;
+
     @Enumerated(EnumType.STRING)
     @Column(length = 16)
     private MediaType type;
@@ -78,13 +82,15 @@ public class NameMapping {
         this.backdropPath = candidate.backdropPath();
         this.rating = candidate.rating();
         this.type = candidate.type();
+        this.genreIds = candidate.genreIds() == null ? null
+                : candidate.genreIds().stream().map(String::valueOf).reduce((a, b) -> a + "," + b).orElse(null);
         this.confidence = confidence;
         this.updatedAt = Instant.now();
     }
 
     public MetadataCandidate toCandidate() {
         return new MetadataCandidate(externalId, title, originalTitle, releaseYear, overview,
-                posterPath, backdropPath, rating, type, null);
+                posterPath, backdropPath, rating, type, null, parseGenres(genreIds));
     }
 
     public String getRawKey() {
@@ -97,5 +103,20 @@ public class NameMapping {
 
     public double getConfidence() {
         return confidence;
+    }
+
+    private static List<Integer> parseGenres(String csv) {
+        if (csv == null || csv.isBlank()) {
+            return List.of();
+        }
+        List<Integer> out = new java.util.ArrayList<>();
+        for (String part : csv.split(",")) {
+            try {
+                out.add(Integer.parseInt(part.trim()));
+            } catch (NumberFormatException ignored) {
+                // 忽略脏数据
+            }
+        }
+        return out;
     }
 }

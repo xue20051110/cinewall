@@ -186,9 +186,88 @@ code {
   opacity: 0;
 }
 
+/* ---------- 左侧分类栏 ---------- */
+.body {
+  display: flex;
+  align-items: flex-start;
+}
+
+.sidebar {
+  flex: 0 0 184px;
+  padding: 22px 10px 40px;
+  border-right: 1px solid var(--line);
+  position: sticky;
+  top: 64px;
+  max-height: calc(100vh - 64px);
+  overflow-y: auto;
+}
+
+.side-title {
+  margin: 0 0 8px 10px;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+
+.side-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 9px 10px;
+  margin-bottom: 2px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #c9ccd6;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.side-item:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.side-item.active {
+  background: rgba(255, 176, 46, 0.14);
+  color: #ffb02e;
+  font-weight: 600;
+}
+
+.side-count {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 8px;
+}
+
+.chip {
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: transparent;
+  color: #9ca3af;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.chip.active {
+  border-color: rgba(255, 176, 46, 0.6);
+  background: rgba(255, 176, 46, 0.1);
+  color: #ffb02e;
+}
+
 /* ---------- 网格 ---------- */
 .content {
-  padding: 24px 28px 60px;
+  flex: 1;
+  min-width: 0;
+  padding: 22px 26px 60px;
 }
 
 .hint {
@@ -221,8 +300,8 @@ code {
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
-  gap: 22px 18px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 30px 22px;
 }
 
 .card {
@@ -564,6 +643,28 @@ code {
   font-size: 11.5px;
   color: #6b7280;
   line-height: 1.7;
+}
+
+@media (max-width: 1580px) {
+  .grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1280px) {
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1024px) {
+  .sidebar {
+    display: none;
+  }
+
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 680px) {

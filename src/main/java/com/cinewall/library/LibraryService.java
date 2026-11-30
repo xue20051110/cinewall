@@ -221,6 +221,7 @@ public class LibraryService {
             item.setRating(candidate.rating());
             item.setTmdbPosterPath(candidate.posterPath());
             item.setTmdbBackdropPath(candidate.backdropPath());
+            item.setGenreIds(joinGenres(candidate.genreIds()));
             item.setType(candidate.type());
         } else if (candidate != null) {
             item.setOverview(candidate.overview());
@@ -321,6 +322,7 @@ public class LibraryService {
         item.setRating(candidate.rating());
         item.setTmdbPosterPath(candidate.posterPath());
         item.setTmdbBackdropPath(candidate.backdropPath());
+        item.setGenreIds(joinGenres(candidate.genreIds()));
         item.setType(candidate.type());
         item.setStatus(match.status());
         item.setConfidence(match.score());
@@ -347,6 +349,28 @@ public class LibraryService {
                 item.getOverview(), fileDtos);
     }
 
+    private static String joinGenres(List<Integer> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return null;
+        }
+        return String.join(",", ids.stream().map(String::valueOf).toList());
+    }
+
+    private static List<Integer> parseGenres(String csv) {
+        if (csv == null || csv.isBlank()) {
+            return List.of();
+        }
+        List<Integer> out = new ArrayList<>();
+        for (String part : csv.split(",")) {
+            try {
+                out.add(Integer.parseInt(part.trim()));
+            } catch (NumberFormatException ignored) {
+                // 忽略
+            }
+        }
+        return out;
+    }
+
     private MediaCard toCard(MediaItem item, long fileCount) {
         String subtitle = item.getType() == MediaType.SHOW
                 ? "共 " + fileCount + " 集"
@@ -355,6 +379,6 @@ public class LibraryService {
         String backdropUrl = item.getBackdropFile() == null ? null : "/posters/" + item.getBackdropFile();
         return new MediaCard(item.getId(), item.getTitle(), item.getReleaseYear(),
                 item.getType().name(), posterUrl, backdropUrl, item.getRating(), fileCount,
-                item.getStatus().name(), subtitle);
+                item.getStatus().name(), subtitle, parseGenres(item.getGenreIds()));
     }
 }

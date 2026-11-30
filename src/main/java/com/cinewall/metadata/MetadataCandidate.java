@@ -2,6 +2,8 @@ package com.cinewall.metadata;
 
 import com.cinewall.library.MediaType;
 
+import java.util.List;
+
 /**
  * 归一化后的元数据候选，屏蔽掉 TMDB / Bangumi / 豆瓣等数据源的差异。
  */
@@ -15,5 +17,6 @@ public record MetadataCandidate(
         String backdropPath,
         Double rating,
         MediaType type,
-        Double popularity) {
+        Double popularity,
+        List<Integer> genreIds) {
 }

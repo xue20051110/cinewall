@@ -8,6 +8,8 @@ const items = ref([])
 const loading = ref(true)
 const scanning = ref(false)
 const query = ref('')
+const category = ref('all')
+const genre = ref(null)
 const detail = ref(null)
 const playing = ref(null)
 const toast = ref('')
@@ -15,22 +17,70 @@ const config = ref({ tmdbEnabled: true, libraryRoot: '' })
 const showAi = ref(false)
 const locationFile = ref(null)
 
+/** TMDB 类型 id → 中文名（电影、剧集、动漫通用） */
+const GENRE_NAMES = {
+  28: '动作', 12: '冒险', 16: '动画', 35: '喜剧', 80: '犯罪', 99: '纪录',
+  18: '剧情', 10751: '家庭', 14: '奇幻', 36: '历史', 27: '恐怖', 10402: '音乐',
+  9648: '悬疑', 10749: '爱情', 878: '科幻', 10770: '电视电影', 53: '惊悚',
+  10752: '战争', 37: '西部', 10759: '动作冒险', 10762: '儿童', 10763: '新闻',
+  10764: '真人秀', 10765: '科幻奇幻', 10766: '肥皂剧', 10767: '脱口秀', 10768: '战争政治'
+}
+
+function isAnime(item) {
+  return (item.genres || []).includes(16)
+}
+
+const categories = computed(() => {
+  const all = items.value
+  const anime = all.filter(isAnime)
+  const movie = all.filter((i) => !isAnime(i) && i.type === 'MOVIE')
+  const show = all.filter((i) => !isAnime(i) && i.type === 'SHOW')
+  return [
+    { key: 'all', label: '全部', count: all.length },
+    { key: 'movie', label: '电影', count: movie.length },
+    { key: 'show', label: '剧集', count: show.length },
+    { key: 'anime', label: '动漫', count: anime.length }
+  ]
+})
+
+const categoryItems = computed(() => {
+  if (category.value === 'movie') return items.value.filter((i) => !isAnime(i) && i.type === 'MOVIE')
+  if (category.value === 'show') return items.value.filter((i) => !isAnime(i) && i.type === 'SHOW')
+  if (category.value === 'anime') return items.value.filter(isAnime)
+  return items.value
+})
+
+const genreChips = computed(() => {
+  const counts = new Map()
+  for (const item of categoryItems.value) {
+    for (const g of item.genres || []) {
+      counts.set(g, (counts.get(g) || 0) + 1)
+    }
+  }
+  return [...counts.entries()]
+    .filter(([id]) => GENRE_NAMES[id])
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 12)
+    .map(([id]) => ({ id, name: GENRE_NAMES[id] }))
+})
+
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase()
-  if (!q) return items.value
-  return items.value.filter((m) => (m.title || '').toLowerCase().includes(q))
+  return categoryItems.value.filter((m) => {
+    if (genre.value && !(m.genres || []).includes(genre.value)) return false
+    if (!q) return true
+    return (m.title || '').toLowerCase().includes(q)
+  })
 })
 
-/** 首屏横版大图：最多 6 部 */
+/** 首屏横版大图：最多 6 部（筛选或搜索时隐藏） */
 const heroItems = computed(() => items.value.slice(0, 6))
 
-const showHero = computed(() => !query.value.trim() && items.value.length > 3)
+const showHero = computed(() =>
+  !query.value.trim() && category.value === 'all' && !genre.value && items.value.length > 3
+)
 
-/** 大图区之外的片子，按海报墙继续排 */
-const gridItems = computed(() => {
-  if (query.value.trim()) return filtered.value
-  return items.value.length > 6 ? items.value.slice(6) : items.value
-})
+const gridItems = computed(() => (showHero.value ? filtered.value.slice(6) : filtered.value))
 
 /** 没识别出来的条目数：只有 >0 时才在导航栏显示「AI 识别」 */
 const unmatchedCount = computed(() => items.value.filter((i) => i.status !== 'MATCHED').length)
@@ -143,7 +193,37 @@ function epLabel(file) {
       <div v-if="toast" class="toast">{{ toast }}</div>
     </transition>
 
-    <main class="content">
+    <div class="body">
+      <aside class="sidebar">
+        <p class="side-title">分类</p>
+        <button
+          v-for="c in categories"
+          :key="c.key"
+          class="side-item"
+          :class="{ active: category === c.key }"
+          @click="category = c.key; genre = null"
+        >
+          <span>{{ c.label }}</span>
+          <span class="side-count">{{ c.count }}</span>
+        </button>
+
+        <template v-if="genreChips.length">
+          <p class="side-title">类型</p>
+          <div class="chips">
+            <button
+              v-for="g in genreChips"
+              :key="g.id"
+              class="chip"
+              :class="{ active: genre === g.id }"
+              @click="genre = genre === g.id ? null : g.id"
+            >
+              {{ g.name }}
+            </button>
+          </div>
+        </template>
+      </aside>
+
+      <main class="content">
       <div v-if="loading" class="hint">加载中…</div>
 
       <div v-else-if="items.length === 0" class="empty">
@@ -171,6 +251,7 @@ function epLabel(file) {
         </section>
       </template>
     </main>
+    </div>
 
     <AiSettingsModal v-if="showAi" :unmatched="unmatchedCount" @close="showAi = false" @saved="showAi = false" @refresh="loadLibrary" />
 
