@@ -5,6 +5,7 @@ import com.cinewall.metadata.MetadataCandidate;
 import com.cinewall.metadata.MetadataService;
 import com.cinewall.metadata.PosterService;
 import com.cinewall.scan.ContentGate;
+import com.cinewall.scan.ExtrasFilter;
 import com.cinewall.scan.FileNameParser;
 import com.cinewall.scan.FolderHints;
 import com.cinewall.scan.ParsedName;
@@ -89,6 +90,7 @@ public class LibraryService {
         int failed = 0;
         int unmatched = 0;
         int filtered = 0;
+        int extras = 0;
 
         for (RemoteFile video : videos) {
             scanned++;
@@ -113,6 +115,10 @@ public class LibraryService {
                     }
                     continue;
                 }
+                if (ExtrasFilter.isExtra(video.name(), video.path())) {
+                    extras++;
+                    continue;
+                }
                 if (gate.enabled() && !gate.accept(video)) {
                     filtered++;
                     continue;
@@ -127,12 +133,20 @@ public class LibraryService {
             }
         }
 
+        int merged = mergeDuplicates();
+
         StringBuilder message = new StringBuilder("扫描完成：新识别 ").append(added).append(" 个文件");
+        if (merged > 0) {
+            message.append("，合并重复 ").append(merged).append(" 条");
+        }
         if (failed > 0) {
             message.append("，失败 ").append(failed).append(" 个");
         }
         if (filtered > 0) {
             message.append("，跳过 ").append(filtered).append(" 个非影视文件");
+        }
+        if (extras > 0) {
+            message.append("，忽略 ").append(extras).append(" 个花絮/特典");
         }
         if (unmatched > 0) {
             message.append("，").append(unmatched).append(" 个未匹配到元数据");
@@ -145,6 +159,40 @@ public class LibraryService {
         progress.done(message.toString());
         return new ScanResult(scanned, added, updated, skipped, failed,
                 System.currentTimeMillis() - started, message.toString());
+    }
+
+    /**
+     * 把"标题和某条已匹配条目相同"的未匹配条目并进去。
+     *
+     * <p>典型场景：同一部剧存在两个目录，一个识别成功、一个失败，
+     * 失败的那条没有 tmdbId，永远合并不了，于是墙上出现两张同名片。
+     */
+    public int mergeDuplicates() {
+        List<MediaItem> all = items.findAll();
+        java.util.Map<String, MediaItem> matched = new java.util.HashMap<>();
+        for (MediaItem item : all) {
+            if (item.getStatus() == MatchStatus.MATCHED && item.getTitle() != null) {
+                matched.putIfAbsent(item.getTitle().trim().toLowerCase(), item);
+            }
+        }
+        int merged = 0;
+        for (MediaItem item : all) {
+            if (item.getStatus() == MatchStatus.MATCHED || item.getTitle() == null) {
+                continue;
+            }
+            MediaItem target = matched.get(item.getTitle().trim().toLowerCase());
+            if (target == null || target.getId().equals(item.getId())) {
+                continue;
+            }
+            for (MediaFile file : files.findByMediaItemIdOrderBySeasonAscEpisodeAsc(item.getId())) {
+                file.setMediaItemId(target.getId());
+                files.save(file);
+            }
+            items.delete(item);
+            merged++;
+            log.info("合并重复条目：[{}] → [{}]", item.getTitle(), target.getTitle());
+        }
+        return merged;
     }
 
     private MatchStatus ingest(String path, String fileName, long size, long mtime) {
@@ -312,8 +360,10 @@ public class LibraryService {
                 log.warn("rematch failed for [{}]: {}", item.getTitle(), e.getMessage());
             }
         }
-        log.info("rematch done: processed={} matched={}", processed, matched);
-        progress.done("AI 识别完成：处理 " + processed + " 部，新识别 " + matched + " 部");
+        int merged = mergeDuplicates();
+        log.info("rematch done: processed={} matched={} merged={}", processed, matched, merged);
+        progress.done("AI 识别完成：处理 " + processed + " 部，新识别 " + matched + " 部"
+                + (merged > 0 ? "，合并重复 " + merged + " 条" : ""));
         return new RematchResult(processed, matched);
     }
 
