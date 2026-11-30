@@ -33,3 +33,6 @@ Thumbs.db
 *.out
 *.err
 
+
+# IDEA 本地运行配置（含密钥，不提交）
+.run/
