@@ -13,6 +13,7 @@ const playing = ref(null)
 const toast = ref('')
 const config = ref({ tmdbEnabled: true, libraryRoot: '' })
 const showAi = ref(false)
+const locationFile = ref(null)
 
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase()
@@ -93,9 +94,9 @@ async function copyName(name) {
   if (!name) return
   try {
     await navigator.clipboard.writeText(name)
-    toast.value = '已复制文件名，去夸克搜索框粘贴即可定位'
+    toast.value = '已复制：' + (name.length > 28 ? name.slice(0, 28) + '…' : name)
   } catch (e) {
-    toast.value = '复制失败'
+    toast.value = '复制失败，请手动选择文本'
   }
   setTimeout(() => (toast.value = ''), 4000)
 }
@@ -173,6 +174,28 @@ function epLabel(file) {
 
     <AiSettingsModal v-if="showAi" :unmatched="unmatchedCount" @close="showAi = false" @saved="showAi = false" @refresh="loadLibrary" />
 
+    <div v-if="locationFile" class="loc-dialog" @click.self="locationFile = null">
+      <div class="loc-sheet">
+        <div class="loc-head">
+          <h4>文件位置</h4>
+          <button class="loc-close" @click="locationFile = null">×</button>
+        </div>
+        <p class="loc-path">{{ locationFile.path }}</p>
+        <div class="loc-actions">
+          <button class="loc-btn" @click="copyName(locationFile.path)">复制路径</button>
+          <button class="loc-btn" @click="copyName(locationFile.fileName)">复制文件名</button>
+          <a
+            v-if="locationFile.locationUrl"
+            class="loc-btn"
+            :href="locationFile.locationUrl"
+            target="_blank"
+            rel="noreferrer"
+          >在 OpenList 打开</a>
+        </div>
+        <p class="loc-tip">复制文件名后到夸克搜索框粘贴即可定位；路径可用于手动逐层查找。</p>
+      </div>
+    </div>
+
     <div v-if="detail" class="modal" @click.self="close">
       <div class="sheet">
         <button class="close" @click="close">×</button>
@@ -206,28 +229,12 @@ function epLabel(file) {
           >
             <span class="ep">{{ epLabel(f) || '正片' }}</span>
             <span class="name">{{ f.fileName }}</span>
-            <a
-              v-if="f.locationUrl"
-              class="locate"
-              :href="f.locationUrl"
-              target="_blank"
-              rel="noreferrer"
-              title="在 OpenList 中打开所在位置"
-              @click.stop
-            >
+            <button class="locate" title="查看文件位置" @click.stop="locationFile = f">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
                    stroke-linecap="round" stroke-linejoin="round">
                 <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>
               </svg>
               <span>位置</span>
-            </a>
-            <button class="locate" title="复制文件名（可粘贴到夸克搜索框快速定位）" @click.stop="copyName(f.fileName)">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                   stroke-linecap="round" stroke-linejoin="round">
-                <rect x="9" y="9" width="12" height="12" rx="2"/>
-                <path d="M5 15V5a2 2 0 0 1 2-2h8"/>
-              </svg>
-              <span>复制名称</span>
             </button>
             <span class="size">{{ fmtSize(f.size) }}</span>
           </li>
