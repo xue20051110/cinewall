@@ -5,6 +5,7 @@ import com.cinewall.metadata.MetadataCandidate;
 import com.cinewall.metadata.MetadataService;
 import com.cinewall.metadata.PosterService;
 import com.cinewall.scan.FileNameParser;
+import com.cinewall.scan.FolderHints;
 import com.cinewall.scan.ParsedName;
 import com.cinewall.storage.RemoteFile;
 import com.cinewall.storage.StorageProvider;
@@ -126,6 +127,13 @@ public class LibraryService {
 
     private MatchStatus ingest(String path, String fileName, long size, long mtime) {
         ParsedName parsed = FileNameParser.parse(fileName);
+        // 文件名只有 S02E05 这种时，用父目录名兜底（真实网盘非常常见）
+        if (FolderHints.isWeakTitle(parsed.title())) {
+            String hint = FolderHints.showHint(path);
+            if (hint != null) {
+                parsed = new ParsedName(hint, parsed.year(), parsed.season(), parsed.episode());
+            }
+        }
         MetadataService.MatchResult match = metadata.match(parsed);
         MediaItem item = resolveItem(parsed, match);
 

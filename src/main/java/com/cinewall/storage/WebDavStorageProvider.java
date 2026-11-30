@@ -68,15 +68,15 @@ public class WebDavStorageProvider implements StorageProvider {
     public WebDavStorageProvider(AppProperties props) {
         this.props = props;
         AppProperties.Webdav cfg = props.webdav();
-        this.base = cfg.url().endsWith("/") ? cfg.url().substring(0, cfg.url().length() - 1) : cfg.url();
-        // 注意：URL 里可能带百分号编码（如 /dav/%E5%A4%B8%E5%85%8B），
-        // 而 DAV 返回的 href 解码后是中文。两边必须先统一成解码形式，否则前缀匹配失败。
+        this.base = normalizeBase(cfg.url());
+        // DAV 返回的 href 解码后是中文，这里也必须用解码形式比较前缀
         this.basePath = URLDecoder.decode(URI.create(this.base).getRawPath(), StandardCharsets.UTF_8);
         String password = cfg.password() == null ? "" : cfg.password();
         String user = cfg.username() == null ? "" : cfg.username();
         this.authorization = "Basic " + Base64.getEncoder()
                 .encodeToString((user + ":" + password).getBytes(StandardCharsets.UTF_8));
         this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
+        log.info("WebDAV base={} basePath={}", this.base, this.basePath);
     }
 
     @Override
@@ -157,21 +157,23 @@ public class WebDavStorageProvider implements StorageProvider {
                 .build();
         try {
             HttpResponse<byte[]> response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
+            log.debug("PROPFIND {} depth={} -> HTTP {} ({} bytes)", path, depth,
+                    response.statusCode(), response.body().length);
             if (response.statusCode() >= 400) {
                 log.warn("webdav PROPFIND {} -> HTTP {}", path, response.statusCode());
                 return null;
             }
-            return parse(new String(response.body(), StandardCharsets.UTF_8));
+            return parse(new String(response.body(), StandardCharsets.UTF_8), path);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return null;
         } catch (Exception e) {
-            log.warn("webdav PROPFIND {} failed: {}", path, e.getMessage());
+            log.warn("webdav PROPFIND {} failed", path, e);
             return null;
         }
     }
 
-    private List<DavEntry> parse(String xml) {
+    private List<DavEntry> parse(String xml, String requestPath) {
         List<DavEntry> out = new ArrayList<>();
         try {
             DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
@@ -199,6 +201,8 @@ public class WebDavStorageProvider implements StorageProvider {
         } catch (Exception e) {
             log.warn("webdav XML parse failed: {}", e.getMessage());
         }
+        log.debug("PROPFIND {} parsed {} entries: {}", requestPath, out.size(),
+                out.stream().map(DavEntry::path).limit(5).toList());
         return out;
     }
 
@@ -231,7 +235,29 @@ public class WebDavStorageProvider implements StorageProvider {
         return base + encodePath(path);
     }
 
-    private String encodePath(String path) {
+    /**
+     * 规范化 base：允许用户在配置里直接写中文路径（http://host/dav/夸克），
+     * 也允许写已经编码过的路径。统一成"path 部分是合法百分号编码"的形式，
+     * 否则 {@link URI#create(String)} 会直接抛异常。
+     */
+    private static String normalizeBase(String rawUrl) {
+        String url = rawUrl == null ? "" : rawUrl.trim();
+        int schemeEnd = url.indexOf("://");
+        int pathStart = schemeEnd < 0 ? -1 : url.indexOf('/', schemeEnd + 3);
+        String origin = pathStart < 0 ? url : url.substring(0, pathStart);
+        String path = pathStart < 0 ? "" : url.substring(pathStart);
+        if (path.isEmpty()) {
+            return origin;
+        }
+        // 含 % 视为已编码，原样使用；否则逐段编码
+        String encoded = path.contains("%") ? path : encodePath(path);
+        while (encoded.length() > 1 && encoded.endsWith("/")) {
+            encoded = encoded.substring(0, encoded.length() - 1);
+        }
+        return origin + encoded;
+    }
+
+    private static String encodePath(String path) {
         StringBuilder sb = new StringBuilder();
         for (String segment : path.split("/")) {
             if (segment.isEmpty()) {
