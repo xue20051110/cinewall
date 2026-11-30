@@ -44,7 +44,7 @@ cinewall:
     enabled: true
     min-score: 3
     exclude-dirs: 我的备份,文件还原,夸克云解压,课程,xwechat_files
-    exclude-keywords: 课程,教程,语法,单词,听力,四级,六级,考研,训练营,精讲,lecture,lesson,tutorial
+    exclude-keywords: 课程,教程,语法,单词,听力,四级,六级,考研,训练营,精讲,lecture,lesson,tutorial,nced,ncop,预告,花絮
   tmdb:
     # 去 https://www.themoviedb.org/settings/api 免费申请，留空则使用本地解析模式
     api-key: ${TMDB_API_KEY:}

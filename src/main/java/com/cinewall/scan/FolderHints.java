@@ -58,6 +58,11 @@ public final class FolderHints {
             }
             String cleaned = clean(raw);
             if (!cleaned.isBlank()) {
+                // 目录名本身也可能带集号（"Jigokuraku - 13 (BD"），再解析一遍把集号剥掉
+                String title = FileNameParser.parse(cleaned).title();
+                if (!title.isBlank() && !"未知影片".equals(title)) {
+                    return title;
+                }
                 return cleaned;
             }
         }

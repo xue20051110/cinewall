@@ -55,6 +55,26 @@ class FileNameParserTest {
     }
 
     @Test
+    void parsesEpisodeWithTrailingBrackets() {
+        ParsedName parsed = FileNameParser.parse("Jigokuraku - 13 (BD 1080p).mkv");
+        assertEquals("Jigokuraku", parsed.title());
+        assertEquals(13, parsed.episode());
+    }
+
+    @Test
+    void parsesHashEpisode() {
+        ParsedName parsed = FileNameParser.parse("地狱乐 #13 (BD).mkv");
+        assertEquals("地狱乐", parsed.title());
+        assertEquals(13, parsed.episode());
+    }
+
+    @Test
+    void stripsTrailingSeasonFromTitle() {
+        ParsedName parsed = FileNameParser.parse("地狱乐 S1.mkv");
+        assertEquals("地狱乐", parsed.title());
+    }
+
+    @Test
     void parsesDashEpisode() {
         ParsedName parsed = FileNameParser.parse("Jigokuraku - 13.mkv");
         assertEquals("Jigokuraku", parsed.title());

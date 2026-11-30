@@ -20,8 +20,14 @@ public final class FileNameParser {
     private static final Pattern CN_EPISODE = Pattern.compile("第\\s*([0-9一二三四五六七八九十]+)\\s*[集话話]");
     private static final Pattern EP_ONLY =
             Pattern.compile("(?i)(?:^|[\\s._\\-\\[\\]])(?:ep|e)(\\d{1,4})(?=[\\s._\\-\\[\\]]|$)");
-    /** "Jigokuraku - 13" 这种结尾的集号 */
-    private static final Pattern DASH_EP = Pattern.compile("\\s+-\\s+(\\d{1,4})(?:-(\\d{1,4}))?\\s*$");
+    /** "Jigokuraku - 13" / "Jigokuraku - 13 (BD" 这种结尾的集号 */
+    private static final Pattern DASH_EP =
+            Pattern.compile("\\s+-\\s+(\\d{1,4})(?:-(\\d{1,4}))?(?=[\\s\\[\\](),._-]|$)");
+    /** "地狱乐 #13" 这种 */
+    private static final Pattern HASH_EP = Pattern.compile("#\\s*(\\d{1,4})(?=[\\s\\[\\](),._-]|$)");
+    /** 标题末尾的季标记：S01 / S1 / 第一季 */
+    private static final Pattern TRAILING_SEASON =
+            Pattern.compile("(?i)\\s*(s\\d{1,2}|第\\s*[0-9一二三四五六七八九十]+\\s*季)$");
     /** "EP18-21" / "EP05" 这种 */
     private static final Pattern EP_RANGE =
             Pattern.compile("(?i)(?:^|[\\s._\\-\\[])ep?(\\d{1,3})(?:-(\\d{1,3}))?(?=[\\s._\\-\\]]|$)");
@@ -89,6 +95,12 @@ public final class FileNameParser {
                     markerAtStart = range.start() == 0;
                 }
             }
+            if (episode == null) {
+                Matcher hash = HASH_EP.matcher(work);
+                if (hash.find()) {
+                    episode = Integer.parseInt(hash.group(1));
+                }
+            }
         }
 
         // 年份 = 标题之后出现的第一个年份（标题里可能本身带年份，比如《1917》《2012》）
@@ -124,6 +136,10 @@ public final class FileNameParser {
         if (cutRange.find()) {
             cut = Math.min(cut, cutRange.start());
         }
+        Matcher cutHash = HASH_EP.matcher(work);
+        if (cutHash.find()) {
+            cut = Math.min(cut, cutHash.start());
+        }
         if (cut <= 0) {
             cut = work.length();
         }
@@ -135,6 +151,7 @@ public final class FileNameParser {
             title = title.replace(tag, " ");
         }
         title = title.replaceAll("\\s+", " ").trim();
+        title = TRAILING_SEASON.matcher(title).replaceAll(" ");
         title = title.replaceAll("^[-–—:：·,，.]+", "").replaceAll("[-–—:：·,，.]+$", "").trim();
 
         if (markerAtStart) {
