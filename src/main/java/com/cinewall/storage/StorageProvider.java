@@ -38,4 +38,13 @@ public interface StorageProvider {
     default String openUrl(String path) {
         return null;
     }
+
+    /**
+     * 挂载点自己的名字。
+     * 用户直接挂某一部剧的目录时（/夸克/大染坊.4K），相对路径里没有剧名，
+     * 只能靠这个名字兜底。
+     */
+    default String mountName() {
+        return null;
+    }
 }

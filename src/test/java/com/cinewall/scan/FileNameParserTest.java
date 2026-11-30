@@ -89,7 +89,21 @@ class FileNameParserTest {
     }
 
     @Test
-    void episodeOnlyNameHasNoTitle() {
+    void parsesBareNumberEpisode() {
+        ParsedName parsed = FileNameParser.parse("01 HD.mkv");
+        assertEquals(1, parsed.episode());
+        assertTrue(FolderHints.isWeakTitle(parsed.title()));
+    }
+
+    @Test
+    void keepsMovieStartingWithNumberAndWord() {
+        ParsedName parsed = FileNameParser.parse("12 Angry Men (1957).mkv");
+        assertNull(parsed.episode());
+        assertTrue(parsed.title().contains("Angry Men"), parsed.title());
+    }
+
+    @Test
+    void parsesEpisodeOnlyNameHasNoTitle() {
         // 真实网盘里非常常见：S09E10 AMZN DDP5 1.mkv，片名在父目录上
         ParsedName parsed = FileNameParser.parse("S09E10 AMZN DDP5 1.mkv");
         assertEquals(9, parsed.season());

@@ -28,6 +28,8 @@ public class ContentGate {
     private static final Pattern QUALITY = Pattern.compile(
             "(?i)(2160p|1080p|720p|4k|bluray|blu-ray|web-?dl|webrip|hdtv|remux|hdr|x264|x265|hevc)");
     private static final Pattern EPISODE = Pattern.compile("(?i)(s\\d{1,2}[ ._-]?e\\d{1,3}|第\\s*\\d+\\s*[集话話])");
+    /** "01 HD.mkv" / "02.mkv"：纯集号文件名，在剧集目录里很常见，不该被当成杂物 */
+    private static final Pattern BARE_EPISODE = Pattern.compile("^\\d{1,3}(?=[\\s._\\-\\[\\]()]|$)");
     private static final Pattern MOVIE_WORDS = Pattern.compile(
             "(?i)(电影|剧场版|蓝光|原盘|中字|中英|双语|字幕组|complete|season)");
 
@@ -77,6 +79,9 @@ public class ContentGate {
             score += 2;
         }
         if (EPISODE.matcher(name).find() || EPISODE.matcher(path).find()) {
+            score += 2;
+        }
+        if (BARE_EPISODE.matcher(name).find()) {
             score += 2;
         }
         if (MOVIE_WORDS.matcher(name).find()) {

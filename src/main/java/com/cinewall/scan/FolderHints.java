@@ -17,7 +17,7 @@ public final class FolderHints {
     /** 纯季/集/花絮这类目录名，不能当片名用 */
     private static final Pattern SEASON_LIKE = Pattern.compile(
             "(?i)^(season[ ._-]?\\d{1,2}|s\\d{1,2}|specials?|extras?|featurettes?"
-                    + "|第\\s*.{1,3}\\s*季|正片|花絮|特典|cd\\d|disc\\d)$");
+                    + "|第\\s*.{1,3}\\s*季|正片|花絮|特典|cd\\d|disc\\d|\\d{1,3})$");
 
     /** 通用目录名，同样不能当片名 */
     private static final Pattern GENERIC = Pattern.compile(
@@ -49,14 +49,14 @@ public final class FolderHints {
             if (raw.isEmpty() || raw.contains(":")) {
                 continue;
             }
-            // 目录名本身是"资源描述"（【第九季】1080.SDR.AMZN高码...）时不能当片名
-            if (JUNK.matcher(raw).find()) {
+            String stripped = stripQuality(raw);
+            if (stripped.length() < 2) {
                 continue;
             }
-            if (SEASON_LIKE.matcher(raw).matches() || GENERIC.matcher(raw).matches()) {
+            if (SEASON_LIKE.matcher(stripped).matches() || GENERIC.matcher(stripped).matches()) {
                 continue;
             }
-            String cleaned = clean(raw);
+            String cleaned = clean(stripped);
             if (!cleaned.isBlank()) {
                 // 目录名本身也可能带集号（"Jigokuraku - 13 (BD"），再解析一遍把集号剥掉
                 String title = FileNameParser.parse(cleaned).title();
@@ -86,13 +86,16 @@ public final class FolderHints {
             if (raw.isEmpty() || raw.contains(":")) {
                 continue;
             }
-            if (JUNK.matcher(raw).find()) {
+            // 目录名可能带质量标记（"大染坊.4K"），剥掉后剩下的才是片名；
+            // 只有在剥完什么都不剩时，才认为这层目录没有信息。
+            String stripped = stripQuality(raw);
+            if (stripped.length() < 2) {
                 continue;
             }
-            if (SEASON_LIKE.matcher(raw).matches() || GENERIC.matcher(raw).matches()) {
+            if (SEASON_LIKE.matcher(stripped).matches() || GENERIC.matcher(stripped).matches()) {
                 continue;
             }
-            String cleaned = clean(raw);
+            String cleaned = clean(stripped);
             if (cleaned.isBlank()) {
                 continue;
             }
@@ -106,6 +109,12 @@ public final class FolderHints {
             }
         }
         return out;
+    }
+
+    /** 去掉目录名里的质量标记（4K/1080p/REMUX/内封字幕…），保留片名部分 */
+    private static String stripQuality(String raw) {
+        String s = JUNK.matcher(raw).replaceAll(" ");
+        return s.replaceAll("\\s+", " ").trim();
     }
 
     /** 去掉目录名里的方括号内容和多余标点 */

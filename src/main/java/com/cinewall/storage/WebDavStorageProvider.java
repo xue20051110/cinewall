@@ -148,6 +148,18 @@ public class WebDavStorageProvider implements StorageProvider {
         return new PlayTarget(urlOf(path), Map.of("Authorization", authorization), false, null);
     }
 
+    @Override
+    public String mountName() {
+        if (basePath == null || basePath.isBlank()) {
+            return null;
+        }
+        String path = basePath.endsWith("/") ? basePath.substring(0, basePath.length() - 1) : basePath;
+        int slash = path.lastIndexOf('/');
+        String name = slash >= 0 ? path.substring(slash + 1) : path;
+        // 挂在 /dav 根本身时没有名字，返回 null
+        return name.isBlank() || "dav".equals(name) ? null : name;
+    }
+
     /**
      * OpenList 的网页界面里，/dav/夸克/xxx 对应 /夸克/xxx。
      * 这里返回"所在目录"的地址，方便用户点过去看文件。

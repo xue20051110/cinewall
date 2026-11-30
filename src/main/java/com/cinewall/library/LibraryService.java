@@ -151,11 +151,18 @@ public class LibraryService {
                 candidates.add(hint);
             }
         }
+        // 直接挂单部剧的目录时，剧名只在挂载点上
+        String mountName = storage.mountName();
+        if (mountName != null && !mountName.isBlank() && !candidates.contains(mountName)) {
+            candidates.add(mountName);
+        }
         if (candidates.isEmpty()) {
             candidates.add(parsed.title());
         }
 
         ParsedName effective = new ParsedName(candidates.get(0), parsed.year(),
+                parsed.season(), parsed.episode());
+        log.debug("ingest {} -> candidates={} episode={}-{}", fileName, candidates,
                 parsed.season(), parsed.episode());
         MetadataService.MatchResult match = metadata.match(effective, candidates);
         MediaItem item = resolveItem(effective, match);

@@ -84,7 +84,7 @@ public class NameMapping {
 
     public MetadataCandidate toCandidate() {
         return new MetadataCandidate(externalId, title, originalTitle, releaseYear, overview,
-                posterPath, backdropPath, rating, type);
+                posterPath, backdropPath, rating, type, null);
     }
 
     public String getRawKey() {

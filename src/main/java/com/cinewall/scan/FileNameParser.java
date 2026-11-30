@@ -25,6 +25,8 @@ public final class FileNameParser {
             Pattern.compile("\\s+-\\s+(\\d{1,4})(?:-(\\d{1,4}))?(?=[\\s\\[\\](),._-]|$)");
     /** "地狱乐 #13" 这种 */
     private static final Pattern HASH_EP = Pattern.compile("#\\s*(\\d{1,4})(?=[\\s\\[\\](),._-]|$)");
+    /** "01 HD.mkv" / "02.mkv" 这种以集号开头的 */
+    private static final Pattern START_EP = Pattern.compile("^(\\d{1,3})(?=[\\s._\\-\\[\\]()]|$)");
     /** 标题末尾的季标记：S01 / S1 / 第一季 */
     private static final Pattern TRAILING_SEASON =
             Pattern.compile("(?i)\\s*(s\\d{1,2}|第\\s*[0-9一二三四五六七八九十]+\\s*季)$");
@@ -99,6 +101,21 @@ public final class FileNameParser {
                 Matcher hash = HASH_EP.matcher(work);
                 if (hash.find()) {
                     episode = Integer.parseInt(hash.group(1));
+                }
+            }
+            if (episode == null) {
+                Matcher start = START_EP.matcher(work);
+                // 只在"数字后面全是标签"时才算集号，避免把《12 Angry Men》《12怒汉》当成第 12 集
+                if (start.find()) {
+                    String rest = work.substring(start.end());
+                    for (String tag : CN_TAGS) {
+                        rest = rest.replace(tag, " ");
+                    }
+                    rest = BRACKETS.matcher(rest).replaceAll(" ");
+                    if (!rest.matches(".*[a-z\\p{IsHan}].*")) {
+                        episode = Integer.parseInt(start.group(1));
+                        markerAtStart = true;
+                    }
                 }
             }
         }

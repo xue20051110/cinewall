@@ -15,7 +15,18 @@ import java.util.Locale;
  */
 public final class TitleNormalizer {
 
+    private static final java.util.regex.Pattern QUALITY = java.util.regex.Pattern.compile(
+            "(?i)(?<![a-z0-9])(2160p|1080p|720p|480p|4k|8k|hevc|h264|h265|x264|x265"
+                    + "|hdr10\\+?|hdr|dolby|vision|remux|blu-?ray|web-?dl|webrip|hdtv"
+                    + "|aac|ac3|eac3|ddp|dts(?:-hd)?|truehd|atmos|10bit|8bit|hd)(?![a-z0-9])");
+
     private TitleNormalizer() {
+    }
+
+    /** 去掉画质/编码标记；剥完太短（如 "24 HD" → "24"）就认为不可靠，返回原文 */
+    static String stripQuality(String text) {
+        String cleaned = QUALITY.matcher(text).replaceAll(" ").replaceAll("\\s+", " ").trim();
+        return cleaned.length() >= 3 ? cleaned : text;
     }
 
     /**
@@ -27,6 +38,8 @@ public final class TitleNormalizer {
             return List.of();
         }
         String base = rawTitle.trim();
+        // 先剥离画质/编码词："大染坊.4K" → "大染坊"，避免 "4K" 这种短词在 TMDB 上撞出一堆风景片
+        add(out, stripQuality(base));
         add(out, base);
 
         // 1) 去掉夹在中文里的单个字母/数字：黑钱圣d → 黑钱圣，瑞R和R蒂 → 瑞和蒂

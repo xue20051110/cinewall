@@ -75,9 +75,10 @@ public class TmdbMetadataProvider implements MetadataProvider {
                 }
             }
             Double rating = node.hasNonNull("vote_average") ? node.get("vote_average").asDouble() : null;
+            Double popularity = node.hasNonNull("popularity") ? node.get("popularity").asDouble() : null;
             out.add(new MetadataCandidate(id, title, original, releaseYear,
                     text(node, "overview"), text(node, "poster_path"), text(node, "backdrop_path"),
-                    rating, type));
+                    rating, type, popularity));
         }
         return out;
     }

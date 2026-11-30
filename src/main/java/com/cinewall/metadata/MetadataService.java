@@ -122,13 +122,36 @@ public class MetadataService {
         }
 
         // 3) 打分选优（候选越靠后权重越低）
+        //    分数接近时用 TMDB 热度裁决：避免"乱文件名刚好撞上一个冷门条目"
+        java.util.Map<MetadataCandidate, Double> scored = new java.util.LinkedHashMap<>();
+        for (MetadataCandidate candidate : pool.values()) {
+            scored.put(candidate, score(parsed, candidate, titleCandidates));
+        }
         MetadataCandidate best = null;
         double bestScore = 0;
-        for (MetadataCandidate candidate : pool.values()) {
-            double score = score(parsed, candidate, titleCandidates);
-            if (score > bestScore) {
-                bestScore = score;
-                best = candidate;
+        if (!scored.isEmpty()) {
+            log.debug("scored {} -> {}", titleCandidates,
+                    scored.entrySet().stream()
+                            .map(e -> e.getKey().title() + "=" + String.format("%.2f", e.getValue())
+                                    + "(pop=" + e.getKey().popularity() + ")")
+                            .toList());
+            final double topScore = scored.values().stream().mapToDouble(Double::doubleValue).max().orElse(0);
+            bestScore = topScore;
+            best = scored.entrySet().stream()
+                    .filter(e -> e.getValue() >= topScore - 0.001)
+                    .map(java.util.Map.Entry::getKey)
+                    .findFirst()
+                    .orElse(null);
+            // 只有"分数不够确定"时才用热度裁决；标题几乎完全一致（≥0.85）就不该被热度推翻
+            if (topScore < 0.85) {
+                final double floor = topScore - 0.1;
+                MetadataCandidate current = best;
+                best = scored.entrySet().stream()
+                        .filter(e -> e.getValue() >= floor)
+                        .map(java.util.Map.Entry::getKey)
+                        .max(java.util.Comparator.comparingDouble(
+                                c -> c.popularity() == null ? 0.0 : c.popularity()))
+                        .orElse(current);
             }
         }
 
@@ -211,7 +234,7 @@ public class MetadataService {
         return new MetadataCandidate(null, parsed.title(), null, parsed.year(),
                 "未配置 TMDB API Key，当前展示的是本地文件名解析结果。"
                         + "在环境变量里设置 TMDB_API_KEY 后重新扫描，即可自动获取海报、简介与评分。",
-                null, null, null, type);
+                null, null, null, type, null);
     }
 
     private double score(ParsedName parsed, MetadataCandidate candidate, List<String> titleCandidates) {

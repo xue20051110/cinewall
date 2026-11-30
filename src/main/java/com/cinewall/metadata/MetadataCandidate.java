@@ -14,5 +14,6 @@ public record MetadataCandidate(
         String posterPath,
         String backdropPath,
         Double rating,
-        MediaType type) {
+        MediaType type,
+        Double popularity) {
 }
