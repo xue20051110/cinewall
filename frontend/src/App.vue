@@ -17,6 +17,7 @@ const config = ref({ tmdbEnabled: true, libraryRoot: '' })
 const showAi = ref(false)
 const locationFile = ref(null)
 const progress = ref(null)
+const scanMenuOpen = ref(false)
 
 /** TMDB 类型 id → 中文名（电影、剧集、动漫通用） */
 const GENRE_NAMES = {
@@ -120,6 +121,7 @@ async function loadLibrary() {
 }
 
 async function scan(reset = false) {
+  scanMenuOpen.value = false
   scanning.value = true
   toast.value = ''
   try {
@@ -207,12 +209,25 @@ function epLabel(file) {
       <button v-if="unmatchedCount > 0" class="ai-btn" @click="showAi = true">
         AI 识别<span class="ai-badge">{{ unmatchedCount }}</span>
       </button>
-      <button class="rescan" :disabled="scanning" title="清空后重新扫描（会重新刮削全部影片）" @click="scan(true)">
-        重扫
-      </button>
-      <button class="scan" :disabled="scanning" @click="scan()">
-        {{ scanning ? '扫描中…' : '扫描媒体库' }}
-      </button>
+      <div class="scan-group">
+        <button class="scan" :disabled="scanning" @click="scan()">
+          {{ scanning ? '扫描中…' : '扫描' }}
+        </button>
+        <button class="scan-caret" :disabled="scanning" title="更多扫描方式" @click.stop="scanMenuOpen = !scanMenuOpen">
+          ▾
+        </button>
+        <div v-if="scanMenuOpen" class="scan-menu" @click.stop>
+          <button @click="scan(false)">
+            扫描新片
+            <small>只处理新增文件，快</small>
+          </button>
+          <button @click="scan(true)">
+            全部重扫
+            <small>清空后重新识别，慢但彻底</small>
+          </button>
+        </div>
+        <div v-if="scanMenuOpen" class="menu-backdrop" @click="scanMenuOpen = false"></div>
+      </div>
     </header>
 
     <div v-if="!config.tmdbEnabled && items.some((i) => i.status !== 'MATCHED')" class="notice">

@@ -125,27 +125,77 @@ code {
   font-weight: 700;
 }
 
-.rescan {
-  height: 44px;
-  padding: 0 14px;
+.scan-group {
+  position: relative;
+  display: flex;
+  align-items: center;
   margin-left: 10px;
-  border-radius: 11px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: transparent;
-  color: #c9ccd6;
-  font-size: 13px;
+}
+
+.scan-group .scan {
+  margin-left: 0;
+  border-radius: 11px 0 0 11px;
+  padding: 0 20px;
+}
+
+.scan-caret {
+  height: 44px;
+  width: 32px;
+  border: none;
+  border-left: 1px solid rgba(0, 0, 0, 0.15);
+  border-radius: 0 11px 11px 0;
+  background: #ffffff;
+  color: #111318;
+  font-size: 10px;
   cursor: pointer;
-  transition: border-color 0.2s, color 0.2s;
 }
 
-.rescan:hover:not(:disabled) {
-  border-color: rgba(255, 176, 46, 0.6);
-  color: #ffb02e;
-}
-
-.rescan:disabled {
-  opacity: 0.5;
+.scan-caret:disabled {
+  opacity: 0.6;
   cursor: progress;
+}
+
+.scan-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 31;
+  min-width: 190px;
+  padding: 6px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #1b1826;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+}
+
+.scan-menu button {
+  display: block;
+  width: 100%;
+  padding: 9px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #e5e7eb;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.scan-menu button:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.scan-menu small {
+  display: block;
+  margin-top: 3px;
+  color: #8b90a0;
+  font-size: 11px;
+}
+
+.menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
 }
 
 .scan {
