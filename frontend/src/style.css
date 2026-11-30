@@ -340,12 +340,15 @@ code {
 
 /* ---------- 扫描进度条 ---------- */
 .scan-bar {
-  position: relative;
+  position: sticky;
+  top: 62px;
+  z-index: 19;
   height: 34px;
   margin-bottom: 18px;
   border-radius: 10px;
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(14, 12, 20, 0.95);
+  backdrop-filter: blur(10px);
   overflow: hidden;
   display: flex;
   align-items: center;
