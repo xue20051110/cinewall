@@ -30,10 +30,13 @@ function step() {
 
 onMounted(() => {
   timer = setInterval(step, 2200)
+  // 必须手动注册并声明 passive:false，否则 Chrome 会把 wheel 当被动监听，preventDefault 无效
+  track.value?.addEventListener('wheel', onWheel, { passive: false })
 })
 
 onBeforeUnmount(() => {
   clearInterval(timer)
+  track.value?.removeEventListener('wheel', onWheel)
 })
 
 /** 鼠标滚轮在横幅上时，横向滚动而不是滚动页面 */
@@ -41,13 +44,15 @@ function onWheel(event) {
   const el = track.value
   if (!el || el.scrollWidth <= el.clientWidth) return
   event.preventDefault()
-  el.scrollLeft += event.deltaY
+  // deltaMode=1 时单位是"行"，要换算成像素
+  const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY
+  el.scrollLeft += delta
 }
 </script>
 
 <template>
   <section class="hero" @mouseenter="paused = true" @mouseleave="paused = false">
-    <div ref="track" class="hero-track" @wheel="onWheel">
+    <div ref="track" class="hero-track">
       <article
         v-for="item in items"
         :key="item.id"
@@ -78,7 +83,8 @@ function onWheel(event) {
   display: flex;
   gap: 16px;
   overflow-x: auto;
-  scroll-snap-type: x mandatory;
+  /* mandatory 会在滚轮滚动后强行回弹到最近的卡片，看起来像"滚不动" */
+  scroll-snap-type: x proximity;
   scrollbar-width: none;
   padding-bottom: 4px;
 }
