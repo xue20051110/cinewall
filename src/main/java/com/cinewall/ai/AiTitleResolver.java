@@ -4,6 +4,7 @@ import com.cinewall.metadata.MetadataCandidate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -72,23 +73,27 @@ public class AiTitleResolver {
         }
         calls.incrementAndGet();
         try {
+            // 注意：不要用 prompt().user(模板) —— Spring AI 会把 { } 当模板占位符，
+            // 我们的 JSON 示例里全是花括号，直接抛 "template string is not valid"。
+            String prompt = """
+                    文件名：%s
+                    路径线索：%s
+                    年份：%s
+
+                    给出最多 3 个最可能的正式片名（中文名优先，也可以给原名）。
+                    只输出 JSON，格式为 {"titles":["片名1","片名2"]}。
+                    如果完全无法判断，输出 {"titles":[]}。"""
+                    .formatted(rawTitle,
+                            context == null ? "" : context,
+                            year == null ? "未知" : String.valueOf(year));
+
             TitleSuggestions result = AiCalls.withTimeout(Duration.ofSeconds(25), () -> chat.prompt()
                     .system("""
                             你是中文影视资源识别助手。用户会给你一个被改乱的文件名或目录名
                             （例如防和谐插字、谐音替换、空格拆字、纯编号）。
                             你要根据常见的中文影视作品名，还原出最可能的正式片名。
                             只输出 JSON，不要解释。""")
-                    .user(u -> u.text("""
-                            文件名：{name}
-                            路径线索：{context}
-                            年份：{year}
-
-                            给出最多 3 个最可能的正式片名（中文名优先，也可以给原名）。
-                            返回格式：{"titles":["片名1","片名2"]}
-                            如果完全无法判断，返回 {"titles":[]}。""")
-                            .param("name", rawTitle)
-                            .param("context", context == null ? "" : context)
-                            .param("year", year == null ? "未知" : String.valueOf(year)))
+                    .messages(new UserMessage(prompt))
                     .call()
                     .entity(TitleSuggestions.class), null);
 
@@ -130,21 +135,22 @@ public class AiTitleResolver {
                 options.append('\n');
             }
 
+            String prompt = """
+                    原始文件名：%s
+
+                    候选：
+                    %s
+
+                    如果某一条明显对应，输出 {"tmdbId":<id>,"confidence":<0到1>}；
+                    如果都不像，输出 {"tmdbId":0,"confidence":0}。"""
+                    .formatted(rawTitle, options);
+
             IdChoice choice = AiCalls.withTimeout(Duration.ofSeconds(25), () -> chat.prompt()
                     .system("""
                             你是影视条目匹配助手。用户给你一个原始文件名和一组 TMDB 候选，
                             你要判断哪一条最可能是这个文件对应的作品。
                             只输出 JSON，不要解释。""")
-                    .user(u -> u.text("""
-                            原始文件名：{name}
-
-                            候选：
-                            {options}
-
-                            如果某一条明显对应，返回 {"tmdbId":<id>,"confidence":<0到1>}；
-                            如果都不像，返回 {"tmdbId":0,"confidence":0}。""")
-                            .param("name", rawTitle)
-                            .param("options", options.toString()))
+                    .messages(new UserMessage(prompt))
                     .call()
                     .entity(IdChoice.class), null);
 

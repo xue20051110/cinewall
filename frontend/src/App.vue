@@ -160,7 +160,7 @@ function epLabel(file) {
       </template>
     </main>
 
-    <AiSettingsModal v-if="showAi" :unmatched="unmatchedCount" @close="showAi = false" @saved="showAi = false" />
+    <AiSettingsModal v-if="showAi" :unmatched="unmatchedCount" @close="showAi = false" @saved="showAi = false" @refresh="loadLibrary" />
 
     <div v-if="detail" class="modal" @click.self="close">
       <div class="sheet">

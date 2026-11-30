@@ -4,8 +4,10 @@ import com.cinewall.config.AppProperties;
 import com.cinewall.library.LibraryService;
 import com.cinewall.library.MediaCard;
 import com.cinewall.library.MediaDetail;
+import com.cinewall.library.RematchResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -33,6 +35,12 @@ public class LibraryController {
     @GetMapping("/media/{id}")
     public MediaDetail detail(@PathVariable Long id) {
         return library.detail(id);
+    }
+
+    /** 只重新识别未匹配的条目（配置完 AI 之后用，不用全量重扫） */
+    @PostMapping("/library/rematch")
+    public RematchResult rematch() {
+        return library.rematch();
     }
 
     @GetMapping("/config")

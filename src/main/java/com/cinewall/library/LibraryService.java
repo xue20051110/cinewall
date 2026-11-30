@@ -242,6 +242,93 @@ public class LibraryService {
         return out;
     }
 
+    /**
+     * 只重新识别"未匹配"的条目，不动已经识别好的。
+     *
+     * <p>用在两个场景：刚配置好 AI、或者改了规则之后，不想全量重扫。
+     */
+    public RematchResult rematch() {
+        metadata.clearCaches();
+        int processed = 0;
+        int matched = 0;
+
+        for (MediaItem item : items.findAll()) {
+            if (item.getStatus() == MatchStatus.MATCHED) {
+                continue;
+            }
+            processed++;
+            try {
+                List<String> candidates = new ArrayList<>();
+                if (!FolderHints.isWeakTitle(item.getTitle())) {
+                    candidates.add(item.getTitle());
+                }
+                for (MediaFile file : files.findByMediaItemIdOrderBySeasonAscEpisodeAsc(item.getId())) {
+                    if (file.getPath() == null) {
+                        continue;
+                    }
+                    for (String hint : FolderHints.candidates(file.getPath())) {
+                        if (!candidates.contains(hint)) {
+                            candidates.add(hint);
+                        }
+                    }
+                }
+                if (candidates.isEmpty()) {
+                    candidates.add(item.getTitle());
+                }
+
+                ParsedName parsed = new ParsedName(candidates.get(0), item.getReleaseYear(), null, null);
+                MetadataService.MatchResult match = metadata.match(parsed, candidates);
+                if (match.candidate() != null && match.status() != MatchStatus.UNMATCHED) {
+                    if (applyMetadata(item, match)) {
+                        matched++;
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("rematch failed for [{}]: {}", item.getTitle(), e.getMessage());
+            }
+        }
+        log.info("rematch done: processed={} matched={}", processed, matched);
+        return new RematchResult(processed, matched);
+    }
+
+    private boolean applyMetadata(MediaItem item, MetadataService.MatchResult match) {
+        MetadataCandidate candidate = match.candidate();
+
+        // 同一个 TMDB 条目已经被别的 MediaItem 占了（同一部剧的两个目录）→ 合并而不是覆盖
+        Optional<MediaItem> claimed = items.findByTmdbId(candidate.externalId());
+        if (claimed.isPresent() && !claimed.get().getId().equals(item.getId())) {
+            for (MediaFile file : files.findByMediaItemIdOrderBySeasonAscEpisodeAsc(item.getId())) {
+                file.setMediaItemId(claimed.get().getId());
+                files.save(file);
+            }
+            items.delete(item);
+            log.info("合并重复条目：[{}] → [{}]", item.getTitle(), claimed.get().getTitle());
+            return true;
+        }
+
+        item.setTmdbId(candidate.externalId());
+        item.setTitle(candidate.title() != null ? candidate.title() : item.getTitle());
+        item.setOriginalTitle(candidate.originalTitle());
+        item.setReleaseYear(candidate.year());
+        item.setOverview(candidate.overview());
+        item.setRating(candidate.rating());
+        item.setTmdbPosterPath(candidate.posterPath());
+        item.setTmdbBackdropPath(candidate.backdropPath());
+        item.setType(candidate.type());
+        item.setStatus(match.status());
+        item.setConfidence(match.score());
+        // 清掉旧的占位图，强制重新下载真实海报
+        item.setPosterFile(null);
+        item.setBackdropFile(null);
+        item.touch();
+        items.save(item);
+
+        item.setPosterFile(posters.ensure(item));
+        item.setBackdropFile(posters.ensureBackdrop(item));
+        items.save(item);
+        return true;
+    }
+
     public MediaDetail detail(Long id) {
         MediaItem item = items.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("媒体不存在：" + id));

@@ -62,6 +62,13 @@ public class MetadataService {
         ai.resetBudget();
     }
 
+    /** 配置变了（比如刚填了 key）之后要清缓存，否则会一直返回旧的 UNMATCHED */
+    public void clearCaches() {
+        cache.clear();
+        searchCache.clear();
+        ai.resetBudget();
+    }
+
     public record MatchResult(MetadataCandidate candidate, MatchStatus status, double score) {
     }
 

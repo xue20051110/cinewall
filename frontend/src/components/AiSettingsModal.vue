@@ -4,7 +4,7 @@ import { computed, onMounted, ref } from 'vue'
 const props = defineProps({
   unmatched: { type: Number, default: 0 }
 })
-const emit = defineEmits(['close', 'saved'])
+const emit = defineEmits(['close', 'saved', 'refresh'])
 
 const PRESETS = [
   { id: 'deepseek', name: 'DeepSeek', baseUrl: 'https://api.deepseek.com', model: 'deepseek-chat',
@@ -27,6 +27,8 @@ const testResult = ref(null)
 const saving = ref(false)
 const error = ref('')
 const showKey = ref(false)
+const rematching = ref(false)
+const rematchResult = ref(null)
 
 const activePreset = computed(() => PRESETS.find((p) => p.id === preset.value) || PRESETS[0])
 
@@ -98,6 +100,22 @@ async function save() {
   }
 }
 
+async function rematch() {
+  rematching.value = true
+  rematchResult.value = null
+  error.value = ''
+  try {
+    const res = await fetch('/api/library/rematch', { method: 'POST' })
+    if (!res.ok) throw new Error('重新识别失败')
+    rematchResult.value = await res.json()
+    emit('refresh')
+  } catch (e) {
+    error.value = e.message
+  } finally {
+    rematching.value = false
+  }
+}
+
 async function clear() {
   await fetch('/api/ai/settings', { method: 'DELETE' })
   current.value = { configured: false }
@@ -131,6 +149,15 @@ async function clear() {
           已配置：{{ current.source === 'env' ? '来自环境变量' : current.model }}
           <code v-if="current.maskedKey">{{ current.maskedKey }}</code>
           <button class="link" @click="clear">清除</button>
+        </div>
+
+        <div v-if="current.configured" class="rematch-box">
+          <button class="primary wide" :disabled="rematching" @click="rematch">
+            {{ rematching ? '识别中，请稍候…' : `用 AI 重新识别这 ${unmatched} 部` }}
+          </button>
+          <p v-if="rematchResult" class="test ok">
+            ✓ 处理 {{ rematchResult.processed }} 部，新识别 {{ rematchResult.matched }} 部
+          </p>
         </div>
 
         <div class="presets">
@@ -413,5 +440,15 @@ h2 {
 .hint {
   color: #8b90a0;
   font-size: 13px;
+}
+
+.rematch-box {
+  margin: 0 0 16px;
+}
+
+.primary.wide {
+  width: 100%;
+  height: 42px;
+  font-size: 13.5px;
 }
 </style>
