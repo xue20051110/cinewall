@@ -268,8 +268,8 @@ code {
 }
 
 .sidebar {
-  flex: 0 0 184px;
-  padding: 22px 10px 40px;
+  flex: 0 0 208px;
+  padding: 22px 12px 40px;
   border-right: 1px solid var(--line);
   position: sticky;
   top: 64px;
@@ -278,8 +278,8 @@ code {
 }
 
 .side-title {
-  margin: 0 0 8px 10px;
-  font-size: 11px;
+  margin: 0 0 10px 12px;
+  font-size: 12px;
   letter-spacing: 0.12em;
   color: var(--muted);
 }
@@ -289,13 +289,13 @@ code {
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  padding: 9px 10px;
-  margin-bottom: 2px;
+  padding: 11px 12px;
+  margin-bottom: 3px;
   border: none;
-  border-radius: 9px;
+  border-radius: 10px;
   background: transparent;
   color: #c9ccd6;
-  font-size: 13.5px;
+  font-size: 15px;
   text-align: left;
   cursor: pointer;
 }
@@ -311,24 +311,24 @@ code {
 }
 
 .side-count {
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: var(--muted);
 }
 
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  padding: 0 8px;
+  gap: 7px;
+  padding: 0 10px;
 }
 
 .chip {
-  padding: 4px 9px;
-  border-radius: 7px;
+  padding: 5px 10px;
+  border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: transparent;
   color: #9ca3af;
-  font-size: 11.5px;
+  font-size: 12.5px;
   cursor: pointer;
 }
 
