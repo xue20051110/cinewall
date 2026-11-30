@@ -33,6 +33,7 @@ watch(anyOverlay, (open) => {
   document.body.style.overflow = open ? 'hidden' : ''
 })
 const progress = ref(null)
+const rematching = ref(false)
 const scanMenuOpen = ref(false)
 
 /** TMDB 类型 id → 中文名（电影、剧集、动漫通用） */
@@ -171,6 +172,25 @@ async function pollScan() {
     await loadLibrary()
     toast.value = progress.value.message
     setTimeout(() => (toast.value = ''), 6000)
+  }
+}
+
+/** 详情页里单条重新识别 */
+async function rematchCurrent() {
+  const id = detail.value?.card?.id
+  if (!id || rematching.value) return
+  rematching.value = true
+  try {
+    const res = await fetch(`/api/media/${id}/rematch`, { method: 'POST' })
+    const body = await res.json()
+    await loadLibrary()
+    detail.value = await (await fetch(`/api/media/${id}`)).json()
+    toast.value = body.ok ? '重新识别完成' : '还是没认出来，可以试试 AI 识别'
+  } catch (e) {
+    toast.value = '重新识别失败：' + e.message
+  } finally {
+    rematching.value = false
+    setTimeout(() => (toast.value = ''), 4000)
   }
 }
 
@@ -378,6 +398,9 @@ function epLabel(file) {
             <p class="overview">{{ detail.overview || '暂无简介' }}</p>
             <button class="play" :disabled="!detail.files.length" @click="play(detail.files[0])">
               ▶ 播放
+            </button>
+            <button class="rematch" :disabled="rematching" @click="rematchCurrent">
+              {{ rematching ? '识别中…' : '重新识别' }}
             </button>
           </div>
         </div>

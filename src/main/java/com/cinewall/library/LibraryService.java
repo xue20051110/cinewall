@@ -166,13 +166,13 @@ public class LibraryService {
                 System.currentTimeMillis() - started, message.toString());
     }
 
-    /** 只对未匹配条目重新跑一次识别（不重建文件），返回新识别成功的条数 */
+    /** 只对未匹配 / 明显可疑的条目重新跑一次识别，返回新识别成功的条数 */
     public int retryUnmatched(int limit) {
         metadata.clearCaches();
         int processed = 0;
         int matched = 0;
         for (MediaItem item : items.findAll()) {
-            if (item.getStatus() == MatchStatus.MATCHED) {
+            if (!needsRetry(item)) {
                 continue;
             }
             if (processed >= limit) {
@@ -184,6 +184,27 @@ public class LibraryService {
             }
         }
         return matched;
+    }
+
+    /**
+     * 需要重试的条目：没匹配上的，或者"匹配上了但明显是垃圾条目"的。
+     *
+     * <p>后者很常见：文件名精确命中 TMDB 里某个没有上映日期、没有海报的重复条目，
+     * 状态是 MATCHED，但墙上就是一张空白卡。
+     */
+    private boolean needsRetry(MediaItem item) {
+        if (item.getStatus() != MatchStatus.MATCHED) {
+            return true;
+        }
+        return item.getReleaseYear() == null && item.getTmdbPosterPath() == null;
+    }
+
+    /** 单条重新识别（详情页的"重新识别"按钮） */
+    public boolean rematchItem(Long id) {
+        return items.findById(id).map(item -> {
+            metadata.clearCaches();
+            return rematchOne(item);
+        }).orElse(false);
     }
 
     private boolean rematchOne(MediaItem item) {
