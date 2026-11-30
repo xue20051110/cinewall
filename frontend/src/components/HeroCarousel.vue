@@ -83,8 +83,7 @@ function onWheel(event) {
   display: flex;
   gap: 16px;
   overflow-x: auto;
-  /* mandatory 会在滚轮滚动后强行回弹到最近的卡片，看起来像"滚不动" */
-  scroll-snap-type: x proximity;
+  /* 不用 scroll-snap：它会在滚轮滚动后把位置吸回去，表现就是"滚不动" */
   scrollbar-width: none;
   padding-bottom: 4px;
 }
