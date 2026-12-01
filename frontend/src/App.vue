@@ -34,6 +34,35 @@ watch(anyOverlay, (open) => {
 })
 const progress = ref(null)
 const rematching = ref(false)
+const activeSeason = ref(null)
+
+/** 详情页背景用横版剧照（和封面竖版海报不是同一张） */
+const sheetBg = computed(() => {
+  const card = detail.value?.card
+  const url = card?.backdropUrl || card?.posterUrl
+  return url ? { backgroundImage: `url(${url})` } : {}
+})
+
+/** 这部剧有哪些季（0 表示没解析出季号的正片/特别篇） */
+const seasons = computed(() => {
+  const set = new Set()
+  for (const f of detail.value?.files || []) {
+    set.add(f.season ?? 0)
+  }
+  return [...set].sort((a, b) => a - b)
+})
+
+const visibleFiles = computed(() => {
+  const files = detail.value?.files || []
+  if (activeSeason.value === null) {
+    return files
+  }
+  return files.filter((f) => (f.season ?? 0) === activeSeason.value)
+})
+
+function countSeason(season) {
+  return (detail.value?.files || []).filter((f) => (f.season ?? 0) === season).length
+}
 const scanMenuOpen = ref(false)
 
 /** TMDB 类型 id → 中文名（电影、剧集、动漫通用） */
@@ -198,6 +227,9 @@ async function open(item) {
   playing.value = null
   try {
     detail.value = await (await fetch(`/api/media/${item.id}`)).json()
+    // 多季时默认只看第一季，避免一屏刷出上百集
+    const set = new Set((detail.value.files || []).map((f) => f.season ?? 0))
+    activeSeason.value = set.size > 1 ? Math.min(...set) : null
   } catch (e) {
     toast.value = '加载详情失败'
   }
@@ -382,6 +414,7 @@ function epLabel(file) {
 
     <div v-if="detail" class="modal" @click.self="close">
       <div class="sheet">
+        <div class="sheet-bg" :style="sheetBg"></div>
         <button class="close" @click="close">×</button>
 
         <div class="sheet-body">
@@ -407,9 +440,25 @@ function epLabel(file) {
 
         <video v-if="playing" class="player" :src="playing.streamUrl" controls autoplay playsinline />
 
+        <div v-if="seasons.length > 1" class="season-tabs">
+          <button class="season-tab" :class="{ active: activeSeason === null }" @click="activeSeason = null">
+            全部 <span class="season-count">{{ detail.files.length }}</span>
+          </button>
+          <button
+            v-for="s in seasons"
+            :key="s"
+            class="season-tab"
+            :class="{ active: activeSeason === s }"
+            @click="activeSeason = s"
+          >
+            {{ s === 0 ? '其他' : `第 ${s} 季` }}
+            <span class="season-count">{{ countSeason(s) }}</span>
+          </button>
+        </div>
+
         <ul class="files">
           <li
-            v-for="f in detail.files"
+            v-for="f in visibleFiles"
             :key="f.id"
             :class="{ active: playing && playing.id === f.id }"
             @click="play(f)"
