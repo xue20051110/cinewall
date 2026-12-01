@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import GlowSearch from './components/GlowSearch.vue'
 import HeroCarousel from './components/HeroCarousel.vue'
 import MediaCard from './components/MediaCard.vue'
+import ThemeSwitch from './components/ThemeSwitch.vue'
 import AiSettingsModal from './components/AiSettingsModal.vue'
 
 const items = ref([])
@@ -16,11 +17,10 @@ const genres = ref([])
 const theme = ref(localStorage.getItem('cinewall-theme') || 'dark')
 document.documentElement.dataset.theme = theme.value
 
-function toggleTheme() {
-  theme.value = theme.value === 'dark' ? 'light' : 'dark'
-  document.documentElement.dataset.theme = theme.value
-  localStorage.setItem('cinewall-theme', theme.value)
-}
+watch(theme, (value) => {
+  document.documentElement.dataset.theme = value
+  localStorage.setItem('cinewall-theme', value)
+})
 
 function toggleGenre(id) {
   const i = genres.value.indexOf(id)
@@ -360,10 +360,8 @@ function epLabel(file) {
         </template>
 
         <div class="side-footer">
-          <button class="theme-toggle" :title="theme === 'dark' ? '切换到浅色' : '切换到深色'" @click="toggleTheme">
-            <span class="theme-icon">{{ theme === 'dark' ? '☾' : '☀' }}</span>
-            <span>{{ theme === 'dark' ? '深色' : '浅色' }}</span>
-          </button>
+          <span class="theme-label">主题</span>
+          <ThemeSwitch v-model="theme" />
         </div>
       </aside>
 
