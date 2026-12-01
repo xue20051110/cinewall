@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 const props = defineProps({
   detail: { type: Object, required: true },
@@ -90,6 +90,27 @@ function submitFix() {
   emit('fix', title)
 }
 
+/* ---------- 单集横条：滚轮横向滚动 ---------- */
+const strip = ref(null)
+
+function onWheel(event) {
+  const el = strip.value
+  if (!el || el.scrollWidth <= el.clientWidth) return
+  event.preventDefault()
+  const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY
+  el.scrollLeft += delta
+}
+
+// 切换季时横条会重建，所以要跟着重新挂监听
+watch(strip, (el, old) => {
+  old?.removeEventListener('wheel', onWheel)
+  el?.addEventListener('wheel', onWheel, { passive: false })
+}, { flush: 'post' })
+
+onBeforeUnmount(() => {
+  strip.value?.removeEventListener('wheel', onWheel)
+})
+
 function openFix() {
   fixing.value = true
   fixTitle.value = card.value.title || ''
@@ -165,20 +186,22 @@ function openFix() {
           </button>
         </div>
 
-        <div class="dv-episodes">
-          <div v-for="file in visibleFiles" :key="file.id" class="dv-ep-cell">
-            <button class="dv-episode" @click="emit('play', file)">
-              <span class="dv-ep-thumb" :style="heroStyle">
-                <span class="dv-ep-mask"></span>
-                <span class="dv-ep-no">{{ epLabel(file) }}</span>
-              </span>
-              <span class="dv-ep-name">{{ file.fileName }}</span>
-            </button>
-            <button class="dv-ep-locate" title="查看文件位置" @click.stop="emit('locate', file)">
-              位置
-            </button>
+        <Transition name="ep" mode="out-in">
+          <div ref="strip" class="dv-episodes" :key="currentSeason ?? 'all'">
+            <div v-for="file in visibleFiles" :key="file.id" class="dv-ep-cell">
+              <button class="dv-episode" @click="emit('play', file)">
+                <span class="dv-ep-thumb" :style="heroStyle">
+                  <span class="dv-ep-mask"></span>
+                  <span class="dv-ep-no">{{ epLabel(file) }}</span>
+                </span>
+                <span class="dv-ep-name">{{ file.fileName }}</span>
+              </button>
+              <button class="dv-ep-locate" title="查看文件位置" @click.stop="emit('locate', file)">
+                位置
+              </button>
+            </div>
           </div>
-        </div>
+        </Transition>
 
         <div v-if="anchorFile" class="dv-file-info">
           <p class="dv-file-name">{{ anchorFile.fileName }}</p>
@@ -490,6 +513,24 @@ html[data-theme="light"] .dv-play:hover:not(:disabled) {
 
 .dv-episodes::-webkit-scrollbar {
   display: none;
+}
+
+/* 切换季：整排从右侧滑入 */
+.ep-enter-active {
+  transition: transform 0.38s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.38s ease;
+}
+
+.ep-leave-active {
+  transition: opacity 0.14s ease;
+}
+
+.ep-enter-from {
+  transform: translateX(90px);
+  opacity: 0;
+}
+
+.ep-leave-to {
+  opacity: 0;
 }
 
 .dv-ep-cell {
