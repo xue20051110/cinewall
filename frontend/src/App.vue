@@ -134,8 +134,10 @@ const filtered = computed(() => {
   })
 })
 
-/** 首屏横版大图：最多 6 部（筛选或搜索时隐藏） */
-const heroItems = computed(() => items.value.slice(0, 6))
+/** 首屏横版大图：只放有横版剧照的、已识别的影片；多放几部，一轮转得久一点 */
+const heroItems = computed(() =>
+  items.value.filter((i) => i.realPoster && i.backdropUrl && i.status === 'MATCHED').slice(0, 12)
+)
 
 const showHero = computed(() =>
   !query.value.trim() && category.value === 'all' && !genres.value.length && items.value.length > 3
@@ -144,8 +146,14 @@ const showHero = computed(() =>
 const gridItems = computed(() => filtered.value)
 
 /** 认出来的和没认出来的分开排：没认出来的单独放最下面一块 */
-const matchedItems = computed(() => gridItems.value.filter((i) => i.status === 'MATCHED'))
-const unmatchedItems = computed(() => gridItems.value.filter((i) => i.status !== 'MATCHED'))
+const matchedItems = computed(() =>
+  gridItems.value.filter((i) => i.status === 'MATCHED' && i.realPoster)
+)
+const unmatchedItems = computed(() =>
+  gridItems.value.filter((i) => i.status !== 'MATCHED' && i.realPoster)
+)
+/** 只有占位图的（包括未识别的），统一放最后 */
+const noCoverItems = computed(() => gridItems.value.filter((i) => !i.realPoster))
 
 /** 没识别出来的条目数：只有 >0 时才在导航栏显示「AI 识别」 */
 const unmatchedCount = computed(() => items.value.filter((i) => i.status !== 'MATCHED').length)
@@ -424,6 +432,13 @@ function epLabel(file) {
           <h2 class="unmatched-head">其他</h2>
           <div class="grid">
             <MediaCard v-for="item in unmatchedItems" :key="item.id" :item="item" @open="open" />
+          </div>
+        </section>
+
+        <section v-if="noCoverItems.length" class="unmatched-block">
+          <h2 class="unmatched-head">暂无封面</h2>
+          <div class="grid">
+            <MediaCard v-for="item in noCoverItems" :key="item.id" :item="item" @open="open" />
           </div>
         </section>
       </template>

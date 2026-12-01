@@ -721,6 +721,8 @@ public class LibraryService {
         String backdropUrl = item.getBackdropFile() == null ? null : "/posters/" + item.getBackdropFile() + version;
         return new MediaCard(item.getId(), item.getTitle(), item.getReleaseYear(),
                 item.getType().name(), posterUrl, backdropUrl, item.getRating(), fileCount,
-                item.getStatus().name(), subtitle, parseGenres(item.getGenreIds()));
+                item.getStatus().name(), subtitle, parseGenres(item.getGenreIds()),
+                // 本地生成的占位图（local-xxx.svg）不算真海报
+                item.getPosterFile() != null && item.getPosterFile().startsWith("tmdb-"));
     }
 }

@@ -15,5 +15,7 @@ public record MediaCard(
         long fileCount,
         String status,
         String subtitle,
-        List<Integer> genres) {
+        List<Integer> genres,
+        /** 是否拿到了 TMDB 真海报（false 表示只有本地生成的占位图） */
+        boolean realPoster) {
 }
