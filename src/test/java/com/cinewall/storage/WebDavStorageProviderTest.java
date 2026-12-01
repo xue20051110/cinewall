@@ -72,6 +72,7 @@ class WebDavStorageProviderTest {
                 new AppProperties.Storage("webdav"),
                 new AppProperties.Webdav(baseUrl, "admin", "secret"),
                 new AppProperties.Filter(false, 0, List.of(), List.of()),
+                new AppProperties.Scan(""),
                 new AppProperties.Ai(false, "api", "", "", "", 0));
         return new WebDavStorageProvider(props);
     }

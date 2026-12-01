@@ -14,7 +14,17 @@ public record AppProperties(
         Storage storage,
         Webdav webdav,
         Filter filter,
+        Scan scan,
         Ai ai) {
+
+    /**
+     * 扫描前的准备动作。
+     *
+     * <p>网盘（OpenList）会缓存目录列表，刚上传的文件在缓存过期前看不到；
+     * refreshCommand 配成重启 OpenList 的脚本，就能做到"点扫描 = 保证看到最新文件"。
+     */
+    public record Scan(String refreshCommand) {
+    }
 
     /**
      * LLM 兜底：只在规则识别失败时调用。

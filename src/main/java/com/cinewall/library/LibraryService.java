@@ -68,6 +68,7 @@ public class LibraryService {
         long started = System.currentTimeMillis();
         metadata.resetAiBudget();
         progress.startListing();
+        runRefreshCommand();
         if (reset) {
             files.deleteAll();
             items.deleteAll();
@@ -268,6 +269,36 @@ public class LibraryService {
             log.info("合并重复条目：[{}] → [{}]", item.getTitle(), target.getTitle());
         }
         return merged;
+    }
+
+    /**
+     * 扫描前先跑一遍配置的命令（典型用途：重启 OpenList 清掉目录缓存）。
+     * 失败只记日志，不阻断扫描。
+     */
+    private void runRefreshCommand() {
+        String command = props.scan() == null ? null : props.scan().refreshCommand();
+        if (command == null || command.isBlank()) {
+            return;
+        }
+        boolean windows = System.getProperty("os.name", "").toLowerCase().contains("win");
+        try {
+            ProcessBuilder builder = windows
+                    ? new ProcessBuilder("cmd", "/c", command)
+                    : new ProcessBuilder("sh", "-c", command);
+            builder.redirectErrorStream(true);
+            builder.directory(new java.io.File(System.getProperty("user.dir")));
+            Process process = builder.start();
+            String output = new String(process.getInputStream().readAllBytes(),
+                    java.nio.charset.StandardCharsets.UTF_8).trim();
+            if (!process.waitFor(60, java.util.concurrent.TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+                log.warn("扫描前刷新命令超时：{}", command);
+                return;
+            }
+            log.info("扫描前刷新完成（exit={}）：{}", process.exitValue(), output);
+        } catch (Exception e) {
+            log.warn("扫描前刷新命令失败：{}（{}）", command, e.getMessage());
+        }
     }
 
     private MatchStatus ingest(String path, String fileName, long size, long mtime) {

@@ -55,6 +55,11 @@ cinewall:
     exclude-dirs: 我的备份,文件还原,夸克云解压,课程,xwechat_files,CET,四级,六级,考研,英语,试卷,讲义
     exclude-keywords: 课程,教程,语法,单词,听力,四级,六级,考研,训练营,精讲,lecture,lesson,tutorial,nced,ncop,预告,花絮
 
+  # 扫描前的准备动作。网盘（OpenList）会缓存目录列表，刚上传的文件在缓存过期前看不到，
+  # 配成重启脚本后，"点扫描"就能保证看到最新文件。留空则不执行。
+  scan:
+    refresh-command: ${SCAN_REFRESH_COMMAND:}
+
   # LLM 兜底：默认关闭。开启后只在规则识别失败时调用，结果会写进 name_mapping 缓存
   # mode=api 需要 AI_API_KEY；mode=ollama 时 base-url 填 http://localhost:11434，key 随便填
   ai:

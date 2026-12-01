@@ -55,6 +55,7 @@ class ContentGateTest {
                 new AppProperties.Filter(true, 3,
                         List.of("我的备份", "文件还原", "夸克云解压"),
                         List.of("课程", "教程", "语法", "听力", "四级", "六级")),
+                new AppProperties.Scan(""),
                 new AppProperties.Ai(false, "api", "", "", "", 0));
     }
 }
