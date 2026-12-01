@@ -1162,6 +1162,17 @@ html[data-theme="light"] .search-box {
   border-color: rgba(0, 0, 0, 0.1);
 }
 
+/* 聚焦时不要变回深色：组件里的 :focus-within 会把背景改成 #1c2030，
+   浅色主题下就变成"深底深字"，看起来字消失了 */
+html[data-theme="light"] .search-box:hover {
+  border-color: rgba(0, 0, 0, 0.18);
+}
+
+html[data-theme="light"] .search-box:focus-within {
+  background: #ffffff;
+  border-color: rgba(224, 139, 0, 0.55);
+}
+
 html[data-theme="light"] .search-box input {
   color: #17191f;
 }
