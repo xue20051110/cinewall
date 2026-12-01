@@ -360,7 +360,7 @@ function epLabel(file) {
         </template>
 
         <div class="side-footer">
-          <span class="theme-label">主题</span>
+          <span class="theme-label">{{ theme === 'dark' ? '深色' : '浅色' }}</span>
           <ThemeSwitch v-model="theme" />
         </div>
       </aside>

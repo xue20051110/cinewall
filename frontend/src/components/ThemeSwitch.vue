@@ -33,7 +33,7 @@ function onChange(event) {
  * 类名加 scoped 后不会和项目里其它样式冲突。
  */
 .theme-switch {
-  --toggle-size: 12px;
+  --toggle-size: 9px;
   -webkit-appearance: none;
   -moz-appearance: none;
   appearance: none;
