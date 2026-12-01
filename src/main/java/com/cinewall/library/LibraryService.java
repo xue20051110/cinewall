@@ -684,8 +684,11 @@ public class LibraryService {
         String subtitle = item.getType() == MediaType.SHOW
                 ? "共 " + fileCount + " 集"
                 : (item.getReleaseYear() == null ? "" : item.getReleaseYear() + " 年");
-        String posterUrl = item.getPosterFile() == null ? null : "/posters/" + item.getPosterFile();
-        String backdropUrl = item.getBackdropFile() == null ? null : "/posters/" + item.getBackdropFile();
+        // 带上 updatedAt 做版本号：重新刮削后海报文件名不变（tmdb-{id}.jpg），
+// 不加版本号浏览器会一直显示缓存里的旧图
+        String version = "?v=" + item.getUpdatedAt().toEpochMilli();
+        String posterUrl = item.getPosterFile() == null ? null : "/posters/" + item.getPosterFile() + version;
+        String backdropUrl = item.getBackdropFile() == null ? null : "/posters/" + item.getBackdropFile() + version;
         return new MediaCard(item.getId(), item.getTitle(), item.getReleaseYear(),
                 item.getType().name(), posterUrl, backdropUrl, item.getRating(), fileCount,
                 item.getStatus().name(), subtitle, parseGenres(item.getGenreIds()));

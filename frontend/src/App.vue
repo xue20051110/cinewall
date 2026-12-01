@@ -141,7 +141,7 @@ const showHero = computed(() =>
   !query.value.trim() && category.value === 'all' && !genres.value.length && items.value.length > 3
 )
 
-const gridItems = computed(() => (showHero.value ? filtered.value.slice(6) : filtered.value))
+const gridItems = computed(() => filtered.value)
 
 /** 认出来的和没认出来的分开排：没认出来的单独放最下面一块 */
 const matchedItems = computed(() => gridItems.value.filter((i) => i.status === 'MATCHED'))
