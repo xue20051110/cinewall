@@ -138,6 +138,47 @@ public final class FolderHints {
         return t.replaceAll("[^\\p{IsHan}A-Za-z0-9]", "").length() < 2;
     }
 
+    /**
+     * 从目录名推断季号。
+     *
+     * <p>很多资源按季建目录：{@code 国土安全/S01/01.mkv}——文件名里只有集号，
+     * 季号写在上一层目录。不补的话所有季的"01.mkv"会被当成同一集。
+     */
+    public static Integer seasonFromPath(String path) {
+        if (path == null || path.isBlank()) {
+            return null;
+        }
+        String[] parts = path.replace('\\', '/').split("/");
+        // 从最近的目录往上找 3 层就够了（S01 / 第2季 / Season 3）
+        for (int i = parts.length - 2; i >= 0 && i >= parts.length - 4; i--) {
+            Integer season = seasonFromSegment(parts[i]);
+            if (season != null) {
+                return season;
+            }
+        }
+        return null;
+    }
+
+    private static Integer seasonFromSegment(String raw) {
+        String t = raw == null ? "" : raw.trim();
+        if (t.isEmpty()) {
+            return null;
+        }
+        java.util.regex.Matcher m = Pattern.compile("(?i)^s(\\d{1,2})(?![0-9])").matcher(t);
+        if (m.find()) {
+            return Integer.parseInt(m.group(1));
+        }
+        m = Pattern.compile("(?i)^season\\s*[._-]?\\s*(\\d{1,2})(?![0-9])").matcher(t);
+        if (m.find()) {
+            return Integer.parseInt(m.group(1));
+        }
+        m = Pattern.compile("^第\\s*(\\d{1,2}|[一二三四五六七八九十]{1,3})\\s*季").matcher(t);
+        if (m.find()) {
+            return FileNameParser.toNumber(m.group(1));
+        }
+        return null;
+    }
+
     /** 去掉目录名里的方括号内容和多余标点 */
     private static String clean(String raw) {
         String text = BRACKETS.matcher(raw).replaceAll(" ");

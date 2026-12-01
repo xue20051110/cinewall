@@ -422,6 +422,13 @@ public class LibraryService {
 
     private Pending prepare(RemoteFile video) {
         ParsedName parsed = FileNameParser.parse(video.name());
+        // 季号可能只写在目录名里（国土安全/S01/01.mkv），文件名没有的时候补上
+        if (parsed.season() == null) {
+            Integer season = FolderHints.seasonFromPath(video.path());
+            if (season != null) {
+                parsed = new ParsedName(parsed.title(), parsed.year(), season, parsed.episode());
+            }
+        }
         String folderKey = parentOf(video.path());
 
         List<String> candidates = new ArrayList<>();

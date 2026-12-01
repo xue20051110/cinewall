@@ -204,7 +204,7 @@ public final class FileNameParser {
         return dot > 0 ? fileName.substring(0, dot) : fileName;
     }
 
-    private static Integer toNumber(String raw) {
+    static Integer toNumber(String raw) {
         if (raw == null || raw.isBlank()) {
             return null;
         }

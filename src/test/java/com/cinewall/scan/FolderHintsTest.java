@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FolderHintsTest {
@@ -53,5 +54,13 @@ class FolderHintsTest {
         assertTrue(FolderHints.isWeakTitle("未知影片"));
         assertFalse(FolderHints.isWeakTitle("Triangle"));
         assertFalse(FolderHints.isWeakTitle("黑钱圣地"));
+    }
+
+    @Test
+    void readsSeasonFromParentFolder() {
+        assertEquals(2, FolderHints.seasonFromPath("/夸克/国土安全/S02/01.mkv"));
+        assertEquals(3, FolderHints.seasonFromPath("/夸克/Show/Season 3/05.mkv"));
+        assertEquals(4, FolderHints.seasonFromPath("/夸克/Show/第四季/05.mkv"));
+        assertNull(FolderHints.seasonFromPath("/夸克/Show/05.mkv"));
     }
 }
