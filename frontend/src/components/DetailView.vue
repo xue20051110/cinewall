@@ -133,7 +133,7 @@ function openFix() {
             <span>手动修改片名</span>
             <button class="dv-dialog-close" @click="fixing = false">×</button>
           </div>
-          <p class="dv-fix-tip">输入 TMDB 上的正式片名（可带年份），会重新下载海报和简介。</p>
+          <p class="dv-fix-tip">建议输入电影名和年份，结果更准确</p>
           <div class="dv-fix-row">
             <input
               v-model="fixTitle"
