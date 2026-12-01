@@ -15,7 +15,16 @@ public record AppProperties(
         Webdav webdav,
         Filter filter,
         Scan scan,
+        Player player,
         Ai ai) {
+
+    /**
+     * 本地播放器（方案一）：点「用 mpv 打开」时由后端启动播放器。
+     *
+     * <p>播放器必须和本应用在同一台机器上，因为链接是 {@code 127.0.0.1}。
+     */
+    public record Player(boolean enabled, String command, String args) {
+    }
 
     /**
      * 扫描前的准备动作。

@@ -4,10 +4,12 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 const props = defineProps({
   detail: { type: Object, required: true },
   genres: { type: Array, default: () => [] },
-  rematching: { type: Boolean, default: false }
+  rematching: { type: Boolean, default: false },
+  /** { enabled, command } —— 本机播放器信息 */
+  externalPlayer: { type: Object, default: null }
 })
 
-const emit = defineEmits(['close', 'play', 'rematch', 'fix', 'locate'])
+const emit = defineEmits(['close', 'play', 'external', 'rematch', 'fix', 'locate'])
 
 const activeSeason = ref(null)
 const fixing = ref(false)
@@ -136,6 +138,16 @@ function openFix() {
         <button class="dv-play" :disabled="!files.length" @click="emit('play', visibleFiles[0] || files[0])">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
           播放
+        </button>
+
+        <button
+          v-if="externalPlayer && externalPlayer.enabled"
+          class="dv-external"
+          :disabled="!files.length"
+          :title="`用本机的 ${externalPlayer.command} 播放（支持 4K/HDR/MKV）`"
+          @click="emit('external', visibleFiles[0] || files[0])"
+        >
+          用 {{ externalPlayer.command }} 打开
         </button>
 
         <div class="dv-overview-wrap">
@@ -331,6 +343,31 @@ html[data-theme="light"] .dv-play {
 
 html[data-theme="light"] .dv-play:hover:not(:disabled) {
   background: #22222a;
+}
+
+/* 用本机播放器打开：次要按钮 */
+.dv-external {
+  flex: 0 0 auto;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.dv-external:hover:not(:disabled) {
+  border-color: rgba(255, 176, 46, 0.65);
+  background: rgba(255, 176, 46, 0.1);
+}
+
+.dv-external:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .dv-play:disabled {

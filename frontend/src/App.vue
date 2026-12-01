@@ -37,7 +37,7 @@ function toggleGenre(id) {
 const detail = ref(null)
 const playing = ref(null)
 const toast = ref('')
-const config = ref({ tmdbEnabled: true, libraryRoot: '' })
+const config = ref({ tmdbEnabled: true, libraryRoot: '', externalPlayer: null })
 const showAi = ref(false)
 const locationFile = ref(null)
 
@@ -290,6 +290,22 @@ function play(file) {
   if (file) playing.value = file
 }
 
+/** 用本机播放器（mpv）打开 */
+async function openExternal(file) {
+  if (!file) return
+  try {
+    const res = await fetch(`/api/play/${file.id}/external`, { method: 'POST' })
+    const body = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      throw new Error(body.message || '启动失败')
+    }
+    toast.value = '已在 ' + (body.player || 'mpv') + ' 中打开'
+  } catch (e) {
+    toast.value = '打开失败：' + e.message
+  }
+  setTimeout(() => (toast.value = ''), 5000)
+}
+
 async function copyName(name) {
   if (!name) return
   try {
@@ -478,8 +494,10 @@ function epLabel(file) {
           :detail="detail"
           :genres="detailGenres"
           :rematching="rematching"
+          :external-player="config.externalPlayer"
           @close="close"
           @play="play"
+          @external="openExternal"
           @rematch="rematchCurrent"
           @fix="applyFix"
           @locate="locationFile = $event"

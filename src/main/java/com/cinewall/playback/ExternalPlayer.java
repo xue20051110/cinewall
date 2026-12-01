@@ -1,0 +1,107 @@
+package com.cinewall.playback;
+
+import com.cinewall.config.AppProperties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * 用本机的视频播放器（默认 mpv）播放影片。
+ *
+ * <p>为什么需要它：浏览器只能解 mp4/H.264，网盘里的 mkv + H.265 放不了。
+ * 交给 mpv 这类原生播放器，4K/HDR/内封字幕都能正常播。
+ *
+ * <p>代价是播放器必须和本应用在同一台机器（链接指向 127.0.0.1）。
+ */
+@Service
+public class ExternalPlayer {
+
+    private static final Logger log = LoggerFactory.getLogger(ExternalPlayer.class);
+
+    private final AppProperties props;
+
+    public ExternalPlayer(AppProperties props) {
+        this.props = props;
+    }
+
+    public boolean enabled() {
+        return props.player() != null && props.player().enabled();
+    }
+
+    public String commandLabel() {
+        if (props.player() == null || props.player().command() == null) {
+            return "mpv";
+        }
+        String command = props.player().command().trim();
+        // 只取文件名给前端展示：C:\tools\mpv\mpv.exe → mpv
+        int slash = Math.max(command.lastIndexOf('/'), command.lastIndexOf('\\'));
+        String name = slash >= 0 ? command.substring(slash + 1) : command;
+        int dot = name.lastIndexOf('.');
+        return dot > 0 ? name.substring(0, dot) : name;
+    }
+
+    /**
+     * 启动播放器。方法在播放器成功拉起后立即返回（不等它播完）。
+     *
+     * @throws IllegalStateException 播放器没启用或启动失败
+     */
+    public void open(String url, String title) {
+        if (!enabled()) {
+            throw new IllegalStateException("本地播放器未启用");
+        }
+        List<String> command = new ArrayList<>();
+        command.add(props.player().command());
+        String args = props.player().args();
+        if (args != null && !args.isBlank()) {
+            for (String arg : args.trim().split("\\s+")) {
+                if (!arg.isBlank()) {
+                    command.add(arg);
+                }
+            }
+        }
+        if (title != null && !title.isBlank()) {
+            command.add("--title=" + title);
+        }
+        command.add(url);
+
+        try {
+            ProcessBuilder builder = new ProcessBuilder(command);
+            builder.redirectOutput(ProcessBuilder.Redirect.DISCARD);
+            builder.redirectError(ProcessBuilder.Redirect.DISCARD);
+            Process process = builder.start();
+
+            // 命令不存在时 start() 会抛异常；但"启动了立刻退出"（比如路径写错）只能这样判断
+            if (!process.waitFor(800, TimeUnit.MILLISECONDS)) {
+                log.info("已启动播放器：{}", String.join(" ", command));
+                return;
+            }
+            int code = process.exitValue();
+            if (code != 0) {
+                throw new IllegalStateException("播放器启动后立即退出（退出码 " + code + "），请检查路径：" + props.player().command());
+            }
+            log.info("已启动播放器：{}", String.join(" ", command));
+        } catch (IllegalStateException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException("启动播放器失败：" + e.getMessage()
+                    + "（命令：" + props.player().command() + "）");
+        }
+    }
+
+    /** 给前端展示用：是否可用、叫什么名字 */
+    public record Info(boolean enabled, String command) {
+    }
+
+    public Info info() {
+        return new Info(enabled(), commandLabel());
+    }
+
+    /** 只是为了不让 IDE 报 unused 的常量，保留给后续超时配置用 */
+    @SuppressWarnings("unused")
+    private static final Duration START_TIMEOUT = Duration.ofMillis(800);
+}

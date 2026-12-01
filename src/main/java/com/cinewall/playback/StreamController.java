@@ -43,12 +43,45 @@ public class StreamController {
 
     private final MediaFileRepository files;
     private final StorageProvider storage;
+    private final ExternalPlayer player;
     private final HttpClient remoteHttp;
 
-    public StreamController(MediaFileRepository files, StorageProvider storage) {
+    @org.springframework.beans.factory.annotation.Value("${server.port:8080}")
+    private int serverPort;
+
+    public StreamController(MediaFileRepository files, StorageProvider storage, ExternalPlayer player) {
         this.files = files;
         this.storage = storage;
+        this.player = player;
         this.remoteHttp = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+    }
+
+    /**
+     * 用本机播放器（mpv）打开某个文件。
+     *
+     * <p>只允许本机调用——这个接口会启动进程，暴露到公网等于给了别人执行命令的能力。
+     */
+    @org.springframework.web.bind.annotation.PostMapping("/api/play/{fileId}/external")
+    public java.util.Map<String, Object> playExternal(
+            @PathVariable Long fileId,
+            jakarta.servlet.http.HttpServletRequest request) {
+        if (!isLoopback(request)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "只允许本机调用");
+        }
+        MediaFile file = files.findById(fileId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "文件不存在"));
+        String url = "http://127.0.0.1:" + serverPort + "/api/stream/" + fileId;
+        player.open(url, file.getFileName());
+        return java.util.Map.of(
+                "ok", true,
+                "player", player.commandLabel(),
+                "fileName", file.getFileName());
+    }
+
+    private static boolean isLoopback(jakarta.servlet.http.HttpServletRequest request) {
+        String remote = request.getRemoteAddr();
+        return remote != null
+                && (remote.equals("127.0.0.1") || remote.equals("0:0:0:0:0:0:0:1") || remote.equals("::1"));
     }
 
     @GetMapping("/api/stream/{fileId}")

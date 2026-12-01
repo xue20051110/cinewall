@@ -26,12 +26,15 @@ public class LibraryController {
     private final LibraryService library;
     private final AppProperties props;
     private final ScanProgress progress;
+    private final com.cinewall.playback.ExternalPlayer player;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
-    public LibraryController(LibraryService library, AppProperties props, ScanProgress progress) {
+    public LibraryController(LibraryService library, AppProperties props, ScanProgress progress,
+                             com.cinewall.playback.ExternalPlayer player) {
         this.library = library;
         this.props = props;
         this.progress = progress;
+        this.player = player;
     }
 
     @GetMapping("/library")
@@ -82,6 +85,7 @@ public class LibraryController {
         return Map.of(
                 "libraryRoot", Path.of(props.libraryRoot()).toAbsolutePath().normalize().toString(),
                 "tmdbEnabled", props.tmdb().enabled(),
+                "externalPlayer", player.info(),
                 "version", "0.1.0");
     }
 }
