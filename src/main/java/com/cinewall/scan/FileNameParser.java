@@ -27,8 +27,13 @@ public final class FileNameParser {
     private static final Pattern HASH_EP = Pattern.compile("#\\s*(\\d{1,4})(?=[\\s\\[\\](),._-]|$)");
     /** "01 HD.mkv" / "02.mkv" 这种以集号开头的 */
     private static final Pattern START_EP = Pattern.compile("^(\\d{1,3})(?=[\\s._\\-\\[\\]()]|$)");
-    /** "19、借物少女艾莉缇2010" / "117.借东西的小人" —— 开头数字是收藏列表编号，不是片名 */
-    private static final Pattern LIST_PREFIX = Pattern.compile("^\\d{1,4}\\s*[、．。，,.：:）)]\\s*(?=\\D)");
+    /**
+     * "19、借物少女艾莉缇2010" / "117.借东西的小人" —— 开头数字是收藏列表编号。
+     *
+     * <p>只有数字后面紧跟**中文**时才算编号：{@code 100.Meters.2025} 里的 100 是片名的一部分
+     * （"100 Meters"），删掉就搜不到正确条目了。
+     */
+    private static final Pattern LIST_PREFIX = Pattern.compile("^\\d{1,4}\\s*[、．。，,.：:）)]\\s*(?=\\p{IsHan})");
     /** 整个文件名就是"36完"/"12集"/"第8话"：集号 + 完结标记，没有片名 */
     private static final Pattern BARE_EP_SUFFIX = Pattern.compile("^第?\\s*(\\d{1,3})\\s*(完|集|话|話)$");
     /** 标题末尾的季标记：S01 / S1 / 第一季 */
