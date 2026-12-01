@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import GlowSearch from './components/GlowSearch.vue'
 import HeroCarousel from './components/HeroCarousel.vue'
+import MediaCard from './components/MediaCard.vue'
 import AiSettingsModal from './components/AiSettingsModal.vue'
 
 const items = ref([])
@@ -129,6 +130,10 @@ const showHero = computed(() =>
 )
 
 const gridItems = computed(() => (showHero.value ? filtered.value.slice(6) : filtered.value))
+
+/** 认出来的和没认出来的分开排：没认出来的单独放最下面一块 */
+const matchedItems = computed(() => gridItems.value.filter((i) => i.status === 'MATCHED'))
+const unmatchedItems = computed(() => gridItems.value.filter((i) => i.status !== 'MATCHED'))
 
 /** 没识别出来的条目数：只有 >0 时才在导航栏显示「AI 识别」 */
 const unmatchedCount = computed(() => items.value.filter((i) => i.status !== 'MATCHED').length)
@@ -371,18 +376,20 @@ function epLabel(file) {
         <HeroCarousel v-if="showHero" :items="heroItems" @open="open" />
 
         <section class="grid">
-          <article v-for="item in gridItems" :key="item.id" class="card" @click="open(item)">
-          <div class="poster">
-            <img v-if="item.posterUrl" :src="item.posterUrl" :alt="item.title" loading="lazy" />
-            <div v-else class="poster-fallback">{{ item.title }}</div>
-            <span v-if="item.fileCount > 1" class="badge">{{ item.fileCount }} 集</span>
-            <span v-if="item.status === 'UNMATCHED'" class="badge warn">未匹配</span>
+          <MediaCard v-for="item in matchedItems" :key="item.id" :item="item" @open="open" />
+        </section>
+
+        <section v-if="unmatchedItems.length" class="unmatched-block">
+          <div class="unmatched-head">
+            <h2>还没认出来的 <span class="unmatched-num">{{ unmatchedItems.length }}</span></h2>
+            <p>
+              这些片子的文件名比较乱，认不出是什么。可以点右上角「AI 识别」让大模型猜，
+              或在详情页里点「重新识别」。
+            </p>
           </div>
-          <h3>{{ item.title }}</h3>
-          <p class="meta">
-            {{ item.subtitle }}<span v-if="item.rating"> · ★ {{ item.rating.toFixed(1) }}</span>
-          </p>
-        </article>
+          <div class="grid">
+            <MediaCard v-for="item in unmatchedItems" :key="item.id" :item="item" @open="open" />
+          </div>
         </section>
       </template>
     </main>

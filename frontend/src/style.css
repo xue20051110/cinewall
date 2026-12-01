@@ -428,6 +428,42 @@ code {
   font-size: 13px;
 }
 
+/* 未识别区域：单独一块，放在最下面 */
+.unmatched-block {
+  margin-top: 48px;
+  padding-top: 26px;
+  border-top: 1px solid var(--line);
+}
+
+.unmatched-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 6px;
+  font-size: 17px;
+}
+
+.unmatched-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 11px;
+  background: rgba(255, 176, 46, 0.16);
+  color: #ffb02e;
+  font-size: 12px;
+}
+
+.unmatched-head p {
+  margin: 0 0 22px;
+  max-width: 720px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
