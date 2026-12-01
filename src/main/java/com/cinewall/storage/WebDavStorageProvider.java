@@ -70,7 +70,8 @@ public class WebDavStorageProvider implements StorageProvider {
         AppProperties.Webdav cfg = props.webdav();
         this.base = normalizeBase(cfg.url());
         // DAV 返回的 href 解码后是中文，这里也必须用解码形式比较前缀
-        this.basePath = URLDecoder.decode(URI.create(this.base).getRawPath(), StandardCharsets.UTF_8);
+        this.basePath = URLDecoder.decode(URI.create(this.base).getRawPath().replace("+", "%2B"),
+                StandardCharsets.UTF_8);
         String password = cfg.password() == null ? "" : cfg.password();
         String user = cfg.username() == null ? "" : cfg.username();
         this.authorization = "Basic " + Base64.getEncoder()
@@ -312,7 +313,9 @@ public class WebDavStorageProvider implements StorageProvider {
     private String toPath(String href) {
         String decoded;
         try {
-            decoded = URLDecoder.decode(href, StandardCharsets.UTF_8);
+            // URLDecoder 会把 '+' 当成空格，但 URL 路径里的 '+' 就是加号本身
+            // （"国英多音轨+中文字幕" 这种目录名会被解成空格，后续 PROPFIND 直接 404）
+            decoded = URLDecoder.decode(href.replace("+", "%2B"), StandardCharsets.UTF_8);
         } catch (Exception e) {
             decoded = href;
         }
