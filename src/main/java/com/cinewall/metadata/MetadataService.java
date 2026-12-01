@@ -47,7 +47,7 @@ public class MetadataService {
     /** 按 query 缓存 TMDB 结果：同一部剧的几十集只会真的搜一次 */
     private final Map<String, List<MetadataCandidate>> searchCache = new ConcurrentHashMap<>();
     private static final int MAX_TITLE_CANDIDATES = 3;
-    private static final int MAX_QUERY_VARIANTS = 3;
+    private static final int MAX_QUERY_VARIANTS = 2;
 
     public MetadataService(MetadataProvider provider, AppProperties props,
                            NameMappingRepository mappings, AiTitleResolver ai) {
@@ -211,13 +211,21 @@ public class MetadataService {
                     pool.putIfAbsent(candidate.externalId(), candidate);
                 }
             }
+            // 命中即停：查询是按可靠度排的，第一类变体有结果就没必要再试后面的，
+            // 否则每个候选要打 3 次网络，未匹配的文件会被反复重试，扫描就慢在这里。
+            if (!pool.isEmpty()) {
+                break;
+            }
         }
         return pool;
     }
 
     private List<MetadataCandidate> search(String query, Integer year, MediaType type) {
         String key = query + "|" + year + "|" + type;
-        return searchCache.computeIfAbsent(key, k -> provider.search(query, year, type));
+        return searchCache.computeIfAbsent(key, k -> {
+            log.debug("tmdb search [{}] year={} type={}", query, year, type);
+            return provider.search(query, year, type);
+        });
     }
 
     private void remember(String key, String rawTitle, MetadataCandidate candidate, double confidence) {

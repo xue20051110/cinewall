@@ -80,7 +80,10 @@ public class LibraryService {
             return new ScanResult(0, 0, 0, 0, 0, 0, reason);
         }
 
+        long listStart = System.currentTimeMillis();
         List<RemoteFile> videos = storage.listVideos();
+        long listMs = System.currentTimeMillis() - listStart;
+        log.info("遍历完成：{} 个文件，用时 {} 秒", videos.size(), listMs / 1000);
         progress.startMatching(videos.size());
 
         long minBytes = Math.max(0, props.minFileSizeMb()) * 1024 * 1024;
@@ -93,6 +96,7 @@ public class LibraryService {
         int filtered = 0;
         int extras = 0;
 
+        List<Pending> pending = new ArrayList<>();
         for (RemoteFile video : videos) {
             scanned++;
             progress.tick();
@@ -124,21 +128,39 @@ public class LibraryService {
                     filtered++;
                     continue;
                 }
-                if (ingest(video.path(), video.name(), size, mtime) == MatchStatus.UNMATCHED) {
-                    unmatched++;
-                }
-                added++;
+                Pending p = prepare(video);
+                pending.add(p);
             } catch (Exception e) {
                 failed++;
                 log.warn("ingest failed: {} ({})", video.path(), e.getMessage());
             }
         }
 
+        matchInParallel(pending);
+
+        for (Pending p : pending) {
+            try {
+                MediaItem item = resolveItem(p.parsed, p.match, p.folderKey);
+                attachFile(item, p.parsed, p.video.path(), p.video.name(),
+                        p.video.size(), p.video.modifiedAt());
+                added++;
+                if (p.match.status() == MatchStatus.UNMATCHED) {
+                    unmatched++;
+                }
+            } catch (Exception e) {
+                failed++;
+                log.warn("persist failed: {} ({})", p.video.path(), e.getMessage());
+            }
+        }
+
         int merged = mergeDuplicates();
         // 增量扫描会跳过已入库文件，之前失败的条目永远没机会重试——这里补一刀
-        int retried = retryUnmatched(100);
+        int retried = retryUnmatched(40);
+        fillPostersAsync();
 
         StringBuilder message = new StringBuilder("扫描完成：新识别 ").append(added).append(" 个文件");
+        message.append("（遍历 ").append(listMs / 1000).append("s，识别 ")
+                .append((System.currentTimeMillis() - started - listMs) / 1000).append("s）");
         if (retried > 0) {
             message.append("，重试识别 ").append(retried).append(" 条");
         }
@@ -301,20 +323,50 @@ public class LibraryService {
         }
     }
 
-    private MatchStatus ingest(String path, String fileName, long size, long mtime) {
-        ParsedName parsed = FileNameParser.parse(fileName);
+    /** 待落库的一个文件：先把"怎么搜"算好，再并行去 TMDB 匹配，最后串行写数据库 */
+    private static final class Pending {
+        final RemoteFile video;
+        final ParsedName parsed;
+        final ParsedName effective;
+        final List<String> candidates;
+        final String folderKey;
+        final boolean weakTitle;
+        MetadataService.MatchResult match;
 
-        // 标题候选：文件名优先，其次由近到远的父目录（真实习惯：片名往往在路径上）
+        Pending(RemoteFile video, ParsedName parsed, ParsedName effective,
+                List<String> candidates, String folderKey, boolean weakTitle) {
+            this.video = video;
+            this.parsed = parsed;
+            this.effective = effective;
+            this.candidates = candidates;
+            this.folderKey = folderKey;
+            this.weakTitle = weakTitle;
+        }
+
+        /**
+         * 只有"文件名本身没给出片名"（S01E01.mp4 这种）才按目录合并匹配。
+         * 文件名里有片名的，各自匹配，避免用错别人的结果。
+         */
+        String key() {
+            return parsed.isEpisode() && folderKey != null && weakTitle
+                    ? "E:" + folderKey
+                    : "F:" + video.path();
+        }
+    }
+
+    private Pending prepare(RemoteFile video) {
+        ParsedName parsed = FileNameParser.parse(video.name());
+        String folderKey = parentOf(video.path());
+
         List<String> candidates = new ArrayList<>();
         if (!FolderHints.isWeakTitle(parsed.title())) {
             candidates.add(parsed.title());
         }
-        for (String hint : FolderHints.candidates(path)) {
+        for (String hint : FolderHints.candidates(video.path())) {
             if (!candidates.contains(hint)) {
                 candidates.add(hint);
             }
         }
-        // 直接挂单部剧的目录时，剧名只在挂载点上
         String mountName = storage.mountName();
         if (mountName != null && !mountName.isBlank() && !candidates.contains(mountName)) {
             candidates.add(mountName);
@@ -322,15 +374,49 @@ public class LibraryService {
         if (candidates.isEmpty()) {
             candidates.add(parsed.title());
         }
-
         ParsedName effective = new ParsedName(candidates.get(0), parsed.year(),
                 parsed.season(), parsed.episode());
-        log.debug("ingest {} -> candidates={} episode={}-{}", fileName, candidates,
-                parsed.season(), parsed.episode());
-        MetadataService.MatchResult match = metadata.match(effective, candidates);
-        MediaItem item = resolveItem(effective, match, parentOf(path));
+        return new Pending(video, parsed, effective, candidates, folderKey,
+                FolderHints.isWeakTitle(parsed.title()));
+    }
 
-        MediaFile file = new MediaFile();
+    /** TMDB 匹配是纯网络等待，8 路并发能把这一段从分钟级压到十几秒 */
+    private void matchInParallel(List<Pending> pending) {
+        if (pending.isEmpty()) {
+            return;
+        }
+        java.util.Map<String, MetadataService.MatchResult> cache = new java.util.concurrent.ConcurrentHashMap<>();
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(8)) {
+            List<java.util.concurrent.Future<?>> futures = new ArrayList<>();
+            for (Pending p : pending) {
+                futures.add(pool.submit(() -> {
+                    try {
+                        cache.computeIfAbsent(p.key(),
+                                k -> metadata.match(p.effective, p.candidates));
+                    } catch (Exception e) {
+                        log.debug("match failed: {} ({})", p.video.path(), e.getMessage());
+                    }
+                }));
+            }
+            for (var future : futures) {
+                try {
+                    future.get();
+                } catch (Exception ignored) {
+                    // 单个文件失败不影响整体
+                }
+            }
+        }
+        MetadataService.MatchResult fallback = new MetadataService.MatchResult(
+                null, MatchStatus.UNMATCHED, 0);
+        for (Pending p : pending) {
+            p.match = cache.getOrDefault(p.key(), fallback);
+        }
+    }
+
+    /** 把一个文件挂到已有条目上 */
+    private void attachFile(MediaItem item, ParsedName parsed, String path,
+                            String fileName, long size, long mtime) {
+        MediaFile file = files.findByPath(path).orElseGet(MediaFile::new);
         file.setMediaItemId(item.getId());
         file.setPath(path);
         file.setFileName(fileName);
@@ -339,16 +425,37 @@ public class LibraryService {
         file.setSeason(parsed.season());
         file.setEpisode(parsed.episode());
         files.save(file);
+        // 海报不在这里下载：扫描结束后统一并行下载，避免一张张串行等网络
+    }
 
-        if (item.getPosterFile() == null) {
-            item.setPosterFile(posters.ensure(item));
-            items.save(item);
+    /** 扫描结束后并行补海报（串行下载是扫描慢的主要原因） */
+    private void fillPostersAsync() {
+        List<MediaItem> need = items.findAll().stream()
+                .filter(i -> i.getPosterFile() == null || i.getBackdropFile() == null)
+                .toList();
+        if (need.isEmpty()) {
+            return;
         }
-        if (item.getBackdropFile() == null) {
-            item.setBackdropFile(posters.ensureBackdrop(item));
-            items.save(item);
+        long started = System.currentTimeMillis();
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(8)) {
+            for (MediaItem item : need) {
+                pool.submit(() -> {
+                    try {
+                        if (item.getPosterFile() == null) {
+                            item.setPosterFile(posters.ensure(item));
+                        }
+                        if (item.getBackdropFile() == null) {
+                            item.setBackdropFile(posters.ensureBackdrop(item));
+                        }
+                        items.save(item);
+                    } catch (Exception e) {
+                        log.debug("海报下载失败 [{}]: {}", item.getTitle(), e.getMessage());
+                    }
+                });
+            }
         }
-        return match.status();
+        log.info("海报补全：{} 部，用时 {} 秒", need.size(),
+                (System.currentTimeMillis() - started) / 1000);
     }
 
     private MediaItem resolveItem(ParsedName parsed, MetadataService.MatchResult match, String folderKey) {
