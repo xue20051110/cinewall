@@ -77,6 +77,11 @@ function submitFix() {
   if (!title) return
   emit('fix', title)
 }
+
+function openFix() {
+  fixing.value = true
+  fixTitle.value = card.value.title || ''
+}
 </script>
 
 <template>
@@ -106,21 +111,32 @@ function submitFix() {
         </div>
 
         <div class="dv-tools">
-          <button class="dv-ghost" :disabled="rematching" @click="emit('rematch')">
-            {{ rematching ? '识别中…' : '重新识别' }}
-          </button>
-          <button class="dv-ghost" @click="fixing = !fixing">{{ fixing ? '收起' : '手动修改' }}</button>
+          <button class="dv-fix-btn" @click="openFix">手动修改</button>
         </div>
       </div>
 
-      <div v-if="fixing" class="dv-fix">
-        <input
-          v-model="fixTitle"
-          type="text"
-          placeholder="输入正确的片名，可带年份，如：乔家的儿女 2021"
-          @keyup.enter="submitFix"
-        />
-        <button class="dv-ok" :disabled="rematching || !fixTitle.trim()" @click="submitFix">确定</button>
+      <div v-if="fixing" class="dv-dialog" @click.self="fixing = false">
+        <div class="dv-dialog-card dv-fix-card">
+          <div class="dv-dialog-head">
+            <span>手动修改片名</span>
+            <button class="dv-dialog-close" @click="fixing = false">×</button>
+          </div>
+          <p class="dv-fix-tip">输入 TMDB 上的正式片名（可带年份），会重新下载海报和简介。</p>
+          <div class="dv-fix-row">
+            <input
+              v-model="fixTitle"
+              type="text"
+              placeholder="例如：乔家的儿女 2021"
+              @keyup.enter="submitFix"
+            />
+            <button class="dv-ok" :disabled="rematching || !fixTitle.trim()" @click="submitFix">
+              {{ rematching ? '识别中…' : '确定' }}
+            </button>
+          </div>
+          <button class="dv-auto" :disabled="rematching" @click="emit('rematch')">
+            不知道叫什么？按现有文件名自动再识别一次
+          </button>
+        </div>
       </div>
 
       <template v-if="files.length">
@@ -206,13 +222,13 @@ function submitFix() {
   );
 }
 
-/* 标题压在图上 */
+/* 标题压在图上，左边距和下方播放按钮对齐 */
 .dv-head {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 26px;
-  padding: 0 4px;
+  padding: 0 34px;
 }
 
 .dv-title {
@@ -314,33 +330,45 @@ function submitFix() {
   flex: 0 0 auto;
 }
 
-.dv-ghost {
+/* 手动修改：加边框和浅色底，让它显眼一点 */
+.dv-fix-btn {
   height: 40px;
-  padding: 0 14px;
+  padding: 0 16px;
   border-radius: 6px;
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--muted);
-  font-size: 12.5px;
+  border: 1px solid rgba(255, 176, 46, 0.55);
+  background: rgba(255, 176, 46, 0.12);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
+  transition: background 0.2s;
 }
 
-.dv-ghost:hover {
-  color: var(--text);
-  border-color: rgba(255, 176, 46, 0.45);
+.dv-fix-btn:hover {
+  background: rgba(255, 176, 46, 0.22);
 }
 
-.dv-fix {
+/* 手动修改弹窗 */
+.dv-fix-card {
+  width: min(520px, 100%);
+}
+
+.dv-fix-tip {
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+.dv-fix-row {
   display: flex;
   gap: 10px;
-  margin-bottom: 16px;
-  max-width: 640px;
 }
 
-.dv-fix input {
+.dv-fix-row input {
   flex: 1;
-  height: 38px;
+  height: 40px;
   padding: 0 12px;
   border-radius: 8px;
   border: 1px solid var(--line);
@@ -350,15 +378,41 @@ function submitFix() {
   outline: none;
 }
 
+.dv-fix-row input:focus {
+  border-color: rgba(255, 176, 46, 0.6);
+}
+
 .dv-ok {
-  height: 38px;
-  padding: 0 18px;
+  height: 40px;
+  padding: 0 20px;
   border: none;
   border-radius: 8px;
   background: var(--accent);
   color: #1a1206;
   font-weight: 700;
+  font-size: 13px;
   cursor: pointer;
+  white-space: nowrap;
+}
+
+.dv-ok:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.dv-auto {
+  margin-top: 14px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.dv-auto:hover {
+  color: var(--text);
 }
 
 .dv-seasons {
@@ -419,13 +473,16 @@ function submitFix() {
 .dv-ep-cell {
   position: relative;
   flex: 0 0 158px;
+  width: 158px;
+  max-width: 158px;
+  overflow: hidden;
 }
 
 .dv-episode {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  width: 100%;
+  width: 158px;
   padding: 0;
   border: none;
   background: none;
@@ -438,7 +495,8 @@ function submitFix() {
   display: flex;
   align-items: center;
   justify-content: center;
-  aspect-ratio: 16 / 9;
+  width: 158px;
+  height: 89px;
   border-radius: 7px;
   background-size: cover;
   background-position: center;

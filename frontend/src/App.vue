@@ -224,8 +224,19 @@ async function applyFix(title) {
     const res = await fetch(`/api/media/${id}/rematch?title=${encodeURIComponent(clean)}`, { method: 'POST' })
     const body = await res.json()
     await loadLibrary()
-    detail.value = await (await fetch(`/api/media/${id}`)).json()
-    toast.value = body.ok ? '已按「' + clean + '」重新识别' : '没找到这个片名，换个说法试试'
+    if (!body.ok) {
+      toast.value = '没找到这个片名，换个说法试试'
+      return
+    }
+    // 重新识别可能把当前条目合并进另一条（同一条目被删），此时详情接口会 404
+    const detailRes = await fetch(`/api/media/${id}`)
+    if (!detailRes.ok) {
+      detail.value = null
+      toast.value = '已按「' + clean + '」识别，条目已合并到同名条目'
+      return
+    }
+    detail.value = await detailRes.json()
+    toast.value = '已按「' + clean + '」重新识别'
   } catch (e) {
     toast.value = '修改失败：' + e.message
   } finally {
@@ -243,8 +254,14 @@ async function rematchCurrent() {
     const res = await fetch(`/api/media/${id}/rematch`, { method: 'POST' })
     const body = await res.json()
     await loadLibrary()
-    detail.value = await (await fetch(`/api/media/${id}`)).json()
-    toast.value = body.ok ? '重新识别完成' : '还是没认出来，可以试试 AI 识别'
+    const detailRes = await fetch(`/api/media/${id}`)
+    if (!detailRes.ok) {
+      detail.value = null
+      toast.value = '已重新识别，条目已合并到同名条目'
+      return
+    }
+    detail.value = await detailRes.json()
+    toast.value = body.ok ? '重新识别完成' : '还是没认出来，可以试试手动修改'
   } catch (e) {
     toast.value = '重新识别失败：' + e.message
   } finally {
