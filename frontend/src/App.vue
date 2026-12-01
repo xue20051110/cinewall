@@ -12,6 +12,16 @@ const query = ref('')
 const category = ref('all')
 const genres = ref([])
 
+/** 深色 / 浅色主题，存在 localStorage，刷新后保持 */
+const theme = ref(localStorage.getItem('cinewall-theme') || 'dark')
+document.documentElement.dataset.theme = theme.value
+
+function toggleTheme() {
+  theme.value = theme.value === 'dark' ? 'light' : 'dark'
+  document.documentElement.dataset.theme = theme.value
+  localStorage.setItem('cinewall-theme', theme.value)
+}
+
 function toggleGenre(id) {
   const i = genres.value.indexOf(id)
   if (i >= 0) {
@@ -348,6 +358,13 @@ function epLabel(file) {
             </button>
           </div>
         </template>
+
+        <div class="side-footer">
+          <button class="theme-toggle" :title="theme === 'dark' ? '切换到浅色' : '切换到深色'" @click="toggleTheme">
+            <span class="theme-icon">{{ theme === 'dark' ? '☾' : '☀' }}</span>
+            <span>{{ theme === 'dark' ? '深色' : '浅色' }}</span>
+          </button>
+        </div>
       </aside>
 
       <main class="content">
@@ -380,13 +397,7 @@ function epLabel(file) {
         </section>
 
         <section v-if="unmatchedItems.length" class="unmatched-block">
-          <div class="unmatched-head">
-            <h2>还没认出来的 <span class="unmatched-num">{{ unmatchedItems.length }}</span></h2>
-            <p>
-              这些片子的文件名比较乱，认不出是什么。可以点右上角「AI 识别」让大模型猜，
-              或在详情页里点「重新识别」。
-            </p>
-          </div>
+          <h2 class="unmatched-head">其他</h2>
           <div class="grid">
             <MediaCard v-for="item in unmatchedItems" :key="item.id" :item="item" @open="open" />
           </div>

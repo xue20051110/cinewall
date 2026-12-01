@@ -134,6 +134,8 @@ function onWheel(event) {
   margin: 0;
   font-size: 17px;
   font-weight: 700;
+  /* 标题始终压在图片上，浅色主题下也必须是白色 */
+  color: #fff;
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
   white-space: nowrap;
   overflow: hidden;
