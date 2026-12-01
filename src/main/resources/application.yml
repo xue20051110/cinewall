@@ -74,7 +74,7 @@ cinewall:
     api-key: ${TMDB_API_KEY:}
     base-url: https://api.themoviedb.org/3
     image-base-url: https://image.tmdb.org/t/p/w500
-    backdrop-base-url: https://image.tmdb.org/t/p/w780
+    backdrop-base-url: ${TMDB_BACKDROP_BASE:https://image.tmdb.org/t/p/w1280}
     language: zh-CN
     # 国内访问 TMDB 需要代理。Java 不读系统代理，所以这里单独配。
     # 例：TMDB_PROXY_HOST=127.0.0.1  TMDB_PROXY_PORT=7890

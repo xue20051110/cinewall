@@ -290,6 +290,12 @@ function epLabel(file) {
 <template>
   <div class="app">
     <header class="topbar">
+      <button v-if="detail" class="top-back" title="返回影视墙" @click="close">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 18l-6-6 6-6" />
+        </svg>
+      </button>
       <div class="brand">
         <div class="brand-text">
           <h1>小雪影视墙</h1>
@@ -438,18 +444,20 @@ function epLabel(file) {
       </div>
     </div>
 
-    <div v-if="detail" class="detail-page">
-      <DetailView
-        :detail="detail"
-        :genres="detailGenres"
-        :rematching="rematching"
-        @close="close"
-        @play="play"
-        @rematch="rematchCurrent"
-        @fix="applyFix"
-        @locate="locationFile = $event"
-      />
-    </div>
+    <Transition name="page">
+      <div v-if="detail" class="detail-page">
+        <DetailView
+          :detail="detail"
+          :genres="detailGenres"
+          :rematching="rematching"
+          @close="close"
+          @play="play"
+          @rematch="rematchCurrent"
+          @fix="applyFix"
+          @locate="locationFile = $event"
+        />
+      </div>
+    </Transition>
 
     <div v-if="playing" class="modal" @click.self="playing = null">
       <div class="player-wrap">

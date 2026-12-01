@@ -15,6 +15,8 @@ const fixTitle = ref('')
 
 const card = computed(() => props.detail.card)
 const files = computed(() => props.detail.files || [])
+/** 简介在 detail 顶层，不在 card 上 */
+const overview = computed(() => props.detail.overview || '暂无简介')
 
 const seasons = computed(() => {
   const set = new Set()
@@ -86,14 +88,6 @@ function submitFix() {
 
 <template>
   <div class="dv">
-    <button class="dv-back" @click="emit('close')">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M15 18l-6-6 6-6" />
-      </svg>
-      返回
-    </button>
-
     <div class="dv-hero" :style="heroStyle">
       <div class="dv-hero-fade"></div>
     </div>
@@ -127,7 +121,7 @@ function submitFix() {
         <button class="dv-ok" :disabled="rematching || !fixTitle.trim()" @click="submitFix">确定</button>
       </div>
 
-      <p class="dv-overview">{{ card.overview || '暂无简介' }}</p>
+      <p class="dv-overview">{{ overview }}</p>
 
       <template v-if="files.length">
         <div v-if="multiSeason" class="dv-seasons">
@@ -177,35 +171,17 @@ function submitFix() {
 }
 
 .dv-back {
-  position: absolute;
-  top: 14px;
-  left: 20px;
-  z-index: 3;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 14px 0 10px;
-  border: none;
-  border-radius: 17px;
-  background: rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(6px);
-  color: #f2f3f5;
-  font-size: 13px;
-  cursor: pointer;
+  display: none;
 }
 
-.dv-back:hover {
-  background: rgba(0, 0, 0, 0.65);
-}
-
-/* 大幅背景图：和封面竖版海报不是同一张 */
+/* 大幅背景图：占满内容区上部，和封面竖版海报不是同一张 */
 .dv-hero {
   position: relative;
-  height: 440px;
-  margin: -22px -34px 0;
+  height: 68vh;
+  min-height: 380px;
+  margin: 0 -34px 0;
   background-size: cover;
-  background-position: center 28%;
+  background-position: center 25%;
   background-color: #12101a;
 }
 
@@ -369,14 +345,21 @@ function submitFix() {
 }
 
 .dv-episodes {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 18px;
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 8px;
   margin-bottom: 30px;
+}
+
+.dv-episodes::-webkit-scrollbar {
+  display: none;
 }
 
 .dv-ep-cell {
   position: relative;
+  flex: 0 0 208px;
 }
 
 .dv-episode {

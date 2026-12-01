@@ -1,4 +1,4 @@
-:root {
+﻿:root {
   color-scheme: dark;
   --bg: #0c0d11;
   --bg-soft: #15111f;
@@ -1209,10 +1209,11 @@ html[data-theme="light"] {
   --wall-bg: #f7f7fa;
 }
 
+/* 只覆盖右侧内容区，左侧导航栏保持可见 */
 .detail-page {
   position: fixed;
   top: 60px;
-  left: 0;
+  left: 208px;
   right: 0;
   bottom: 0;
   z-index: 40;
@@ -1220,9 +1221,49 @@ html[data-theme="light"] {
   overscroll-behavior: contain;
   background: var(--wall-bg);
   padding: 22px 34px 0;
+  will-change: transform;
 }
 
-/* 播放器覆盖层 */
+/* 从右侧滑入 / 滑出，半秒 */
+.page-enter-active,
+.page-leave-active {
+  transition: transform 0.5s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.page-enter-from,
+.page-leave-to {
+  transform: translateX(100%);
+}
+
+@media (max-width: 1024px) {
+  .detail-page {
+    left: 0;
+  }
+}
+
+.top-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  margin-right: 2px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.top-back:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+
+html[data-theme="light"] .top-back:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+
 .player-wrap {
   width: min(1000px, 92vw);
   background: #000;
@@ -1246,3 +1287,4 @@ html[data-theme="light"] {
   background: #0d0c12;
   word-break: break-all;
 }
+
