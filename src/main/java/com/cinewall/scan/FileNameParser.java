@@ -27,6 +27,8 @@ public final class FileNameParser {
     private static final Pattern HASH_EP = Pattern.compile("#\\s*(\\d{1,4})(?=[\\s\\[\\](),._-]|$)");
     /** "01 HD.mkv" / "02.mkv" 这种以集号开头的 */
     private static final Pattern START_EP = Pattern.compile("^(\\d{1,3})(?=[\\s._\\-\\[\\]()]|$)");
+    /** "19、借物少女艾莉缇2010" / "117.借东西的小人" —— 开头数字是收藏列表编号，不是片名 */
+    private static final Pattern LIST_PREFIX = Pattern.compile("^\\d{1,4}\\s*[、．。，,.：:）)]\\s*(?=\\D)");
     /** 标题末尾的季标记：S01 / S1 / 第一季 */
     private static final Pattern TRAILING_SEASON =
             Pattern.compile("(?i)\\s*(s\\d{1,2}|第\\s*[0-9一二三四五六七八九十]+\\s*季)$");
@@ -55,6 +57,8 @@ public final class FileNameParser {
             return new ParsedName("未知影片", null, null, null);
         }
         String name = stripExtension(rawFileName);
+        // 去掉开头的收藏编号（"19、xxx" / "117.xxx"），否则会被当成片名去搜
+        name = LIST_PREFIX.matcher(name).replaceFirst("");
         String work = name.replace('_', ' ').replace('.', ' ')
                 .replace('【', '[').replace('】', ']')
                 .replace('（', '(').replace('）', ')');

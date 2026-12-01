@@ -273,7 +273,14 @@ public class MetadataService {
             return 1.0;
         }
         if (x.contains(y) || y.contains(x)) {
-            return 0.85;
+            // "包含"只有在两边体量接近时才算命中：
+            // 否则 "19 借物少女艾莉缇" 会因为包含 "19" 而命中一部叫《19》的电影。
+            int min = Math.min(x.length(), y.length());
+            int max = Math.max(x.length(), y.length());
+            if (min >= 3 && min * 2 >= max) {
+                return 0.85;
+            }
+            return 0;
         }
         return dice(x, y);
     }

@@ -89,6 +89,22 @@ class FileNameParserTest {
     }
 
     @Test
+    void stripsCollectionNumberPrefix() {
+        ParsedName a = FileNameParser.parse("19、借物少女艾莉缇2010.mp4");
+        assertEquals(2010, a.year());
+        assertTrue(a.title().contains("借物少女"), a.title());
+
+        ParsedName b = FileNameParser.parse("117.借东西的小人阿莉埃蒂.mp4");
+        assertTrue(b.title().contains("借东西"), b.title());
+    }
+
+    @Test
+    void keepsNumericMovieTitles() {
+        assertEquals("1917", FileNameParser.parse("1917.2019.1080p.mkv").title());
+        assertEquals("2012", FileNameParser.parse("2012.mkv").title());
+    }
+
+    @Test
     void parsesBareNumberEpisode() {
         ParsedName parsed = FileNameParser.parse("01 HD.mkv");
         assertEquals(1, parsed.episode());
