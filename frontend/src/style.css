@@ -1199,3 +1199,50 @@ html[data-theme="light"] .facts,
 html[data-theme="light"] .hint {
   color: #4b5563;
 }
+
+/* ---------- 详情页（独立页面，仿网易爆米花） ---------- */
+:root {
+  --wall-bg: #050409;
+}
+
+html[data-theme="light"] {
+  --wall-bg: #f7f7fa;
+}
+
+.detail-page {
+  position: fixed;
+  top: 60px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--wall-bg);
+  padding: 22px 34px 0;
+}
+
+/* 播放器覆盖层 */
+.player-wrap {
+  width: min(1000px, 92vw);
+  background: #000;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7);
+}
+
+.player-wrap video {
+  width: 100%;
+  display: block;
+  max-height: 74vh;
+  background: #000;
+}
+
+.player-name {
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 12px;
+  color: #b9bdc8;
+  background: #0d0c12;
+  word-break: break-all;
+}

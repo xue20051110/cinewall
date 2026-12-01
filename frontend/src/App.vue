@@ -5,6 +5,7 @@ import HeroCarousel from './components/HeroCarousel.vue'
 import MediaCard from './components/MediaCard.vue'
 import ThemeSwitch from './components/ThemeSwitch.vue'
 import AiSettingsModal from './components/AiSettingsModal.vue'
+import DetailView from './components/DetailView.vue'
 
 const items = ref([])
 const loading = ref(true)
@@ -38,44 +39,18 @@ const showAi = ref(false)
 const locationFile = ref(null)
 
 /** 有任何弹层打开时锁住页面滚动，避免滚轮穿透到后面的海报墙 */
-const anyOverlay = computed(() => !!(detail.value || playing.value || showAi.value || locationFile.value))
+const anyOverlay = computed(() => !!(playing.value || showAi.value || locationFile.value))
 
 watch(anyOverlay, (open) => {
   document.body.style.overflow = open ? 'hidden' : ''
 })
 const progress = ref(null)
 const rematching = ref(false)
-const fixing = ref(false)
-const fixTitle = ref('')
-const activeSeason = ref(null)
 
-/** 详情页背景用横版剧照（和封面竖版海报不是同一张） */
-const sheetBg = computed(() => {
-  const card = detail.value?.card
-  const url = card?.backdropUrl || card?.posterUrl
-  return url ? { backgroundImage: `url(${url})` } : {}
-})
-
-/** 这部剧有哪些季（0 表示没解析出季号的正片/特别篇） */
-const seasons = computed(() => {
-  const set = new Set()
-  for (const f of detail.value?.files || []) {
-    set.add(f.season ?? 0)
-  }
-  return [...set].sort((a, b) => a - b)
-})
-
-const visibleFiles = computed(() => {
-  const files = detail.value?.files || []
-  if (activeSeason.value === null) {
-    return files
-  }
-  return files.filter((f) => (f.season ?? 0) === activeSeason.value)
-})
-
-function countSeason(season) {
-  return (detail.value?.files || []).filter((f) => (f.season ?? 0) === season).length
-}
+/** 详情页要展示的类型名 */
+const detailGenres = computed(() =>
+  (detail.value?.card?.genres || []).map((id) => GENRE_NAMES[id]).filter(Boolean)
+)
 const scanMenuOpen = ref(false)
 
 /** TMDB 类型 id → 中文名（电影、剧集、动漫通用） */
@@ -230,21 +205,17 @@ async function pollScan() {
 }
 
 /** 用用户输入的名字重新刮削 */
-async function applyFix() {
+async function applyFix(title) {
   const id = detail.value?.card?.id
-  const title = fixTitle.value.trim()
-  if (!id || !title || rematching.value) return
+  const clean = (title || '').trim()
+  if (!id || !clean || rematching.value) return
   rematching.value = true
   try {
-    const res = await fetch(`/api/media/${id}/rematch?title=${encodeURIComponent(title)}`, { method: 'POST' })
+    const res = await fetch(`/api/media/${id}/rematch?title=${encodeURIComponent(clean)}`, { method: 'POST' })
     const body = await res.json()
     await loadLibrary()
     detail.value = await (await fetch(`/api/media/${id}`)).json()
-    toast.value = body.ok ? '已按「' + title + '」重新识别' : '没找到这个片名，换个说法试试'
-    if (body.ok) {
-      fixing.value = false
-      fixTitle.value = ''
-    }
+    toast.value = body.ok ? '已按「' + clean + '」重新识别' : '没找到这个片名，换个说法试试'
   } catch (e) {
     toast.value = '修改失败：' + e.message
   } finally {
@@ -276,9 +247,7 @@ async function open(item) {
   playing.value = null
   try {
     detail.value = await (await fetch(`/api/media/${item.id}`)).json()
-    // 多季时默认只看第一季，避免一屏刷出上百集
-    const set = new Set((detail.value.files || []).map((f) => f.season ?? 0))
-    activeSeason.value = set.size > 1 ? Math.min(...set) : null
+    window.scrollTo({ top: 0 })
   } catch (e) {
     toast.value = '加载详情失败'
   }
@@ -469,84 +438,23 @@ function epLabel(file) {
       </div>
     </div>
 
-    <div v-if="detail" class="modal" @click.self="close">
-      <div class="sheet">
-        <div class="sheet-bg" :style="sheetBg"></div>
-        <button class="close" @click="close">×</button>
+    <div v-if="detail" class="detail-page">
+      <DetailView
+        :detail="detail"
+        :genres="detailGenres"
+        :rematching="rematching"
+        @close="close"
+        @play="play"
+        @rematch="rematchCurrent"
+        @fix="applyFix"
+        @locate="locationFile = $event"
+      />
+    </div>
 
-        <div class="sheet-body">
-          <div class="sheet-poster">
-            <img v-if="detail.card.posterUrl" :src="detail.card.posterUrl" :alt="detail.card.title" />
-          </div>
-          <div class="sheet-info">
-            <h2>{{ detail.card.title }}</h2>
-            <p class="meta">
-              {{ detail.card.year || '' }}
-              <span v-if="detail.card.rating"> · ★ {{ detail.card.rating.toFixed(1) }}</span>
-              <span v-if="detail.originalTitle"> · {{ detail.originalTitle }}</span>
-            </p>
-            <p class="overview">{{ detail.overview || '暂无简介' }}</p>
-            <button class="play" :disabled="!detail.files.length" @click="play(detail.files[0])">
-              ▶ 播放
-            </button>
-            <button class="rematch" :disabled="rematching" @click="rematchCurrent">
-              {{ rematching ? '识别中…' : '重新识别' }}
-            </button>
-            <button class="rematch" @click="fixing = !fixing">
-              {{ fixing ? '收起' : '手动修改' }}
-            </button>
-
-            <div v-if="fixing" class="fix-row">
-              <input
-                v-model="fixTitle"
-                type="text"
-                placeholder="输入正确的片名，可带年份，如：乔家的儿女 2021"
-                @keyup.enter="applyFix"
-              />
-              <button class="fix-ok" :disabled="rematching || !fixTitle.trim()" @click="applyFix">
-                {{ rematching ? '识别中…' : '确定' }}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <video v-if="playing" class="player" :src="playing.streamUrl" controls autoplay playsinline />
-
-        <div v-if="seasons.length > 1" class="season-tabs">
-          <button class="season-tab" :class="{ active: activeSeason === null }" @click="activeSeason = null">
-            全部 <span class="season-count">{{ detail.files.length }}</span>
-          </button>
-          <button
-            v-for="s in seasons"
-            :key="s"
-            class="season-tab"
-            :class="{ active: activeSeason === s }"
-            @click="activeSeason = s"
-          >
-            {{ s === 0 ? '其他' : `第 ${s} 季` }}
-            <span class="season-count">{{ countSeason(s) }}</span>
-          </button>
-        </div>
-
-        <ul class="files">
-          <li
-            v-for="f in visibleFiles"
-            :key="f.id"
-            :class="{ active: playing && playing.id === f.id }"
-            @click="play(f)"
-          >
-            <span class="ep">{{ epLabel(f) || '正片' }}</span>
-            <span class="name">{{ f.fileName }}</span>
-            <button class="locate" title="查看文件位置" @click.stop="locationFile = f">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                   stroke-linecap="round" stroke-linejoin="round">
-                <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>
-              </svg>
-              <span>位置</span>
-            </button>
-            <span class="size">{{ fmtSize(f.size) }}</span>
-          </li>
-        </ul>
+    <div v-if="playing" class="modal" @click.self="playing = null">
+      <div class="player-wrap">
+        <video :src="playing.streamUrl" controls autoplay playsinline />
+        <p class="player-name">{{ playing.fileName }}</p>
       </div>
     </div>
   </div>
