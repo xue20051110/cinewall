@@ -52,6 +52,12 @@ public class LibraryController {
         return Map.of("ok", ok);
     }
 
+    /** 重新下载全部海报与背景图（改了图片规格后用） */
+    @PostMapping("/library/refetch-images")
+    public java.util.Map<String, Object> refetchImages() {
+        return Map.of("count", library.refetchImages());
+    }
+
     /** 只重新识别未匹配的条目（配置完 AI 之后用，不用全量重扫） */
     @PostMapping("/library/rematch")
     public RematchResult rematch(@RequestParam(defaultValue = "false") boolean async) {

@@ -1220,8 +1220,7 @@ html[data-theme="light"] {
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--wall-bg);
-  padding: 22px 34px 0;
-  will-change: transform;
+  padding: 0 34px 0;
 }
 
 /* 从右侧滑入 / 滑出，半秒 */
@@ -1287,4 +1286,5 @@ html[data-theme="light"] .top-back:hover {
   background: #0d0c12;
   word-break: break-all;
 }
+
 

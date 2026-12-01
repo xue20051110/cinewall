@@ -491,6 +491,18 @@ public class LibraryService {
         }
     }
 
+    /** 重新下载所有海报/背景图（改了图片规格后用它升级，不用整库重扫） */
+    public int refetchImages() {
+        List<MediaItem> all = items.findAll();
+        for (MediaItem item : all) {
+            item.setPosterFile(null);
+            item.setBackdropFile(null);
+            items.save(item);
+        }
+        fillPostersAsync();
+        return all.size();
+    }
+
     /** 给历史数据补季号：只处理"有集号但没季号"的文件 */
     private int backfillSeasons() {
         int filled = 0;

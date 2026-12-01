@@ -30,6 +30,9 @@ function toggleGenre(id) {
   } else {
     genres.value.push(id)
   }
+  if (detail.value) {
+    close()
+  }
 }
 const detail = ref(null)
 const playing = ref(null)
@@ -46,6 +49,13 @@ watch(anyOverlay, (open) => {
 })
 const progress = ref(null)
 const rematching = ref(false)
+
+// 在详情页里搜索时，自动退回影视墙看结果
+watch(query, () => {
+  if (detail.value) {
+    detail.value = null
+  }
+})
 
 /** 详情页要展示的类型名 */
 const detailGenres = computed(() =>
@@ -344,7 +354,7 @@ function epLabel(file) {
           :key="c.key"
           class="side-item"
           :class="{ active: category === c.key }"
-          @click="category = c.key; genres = []"
+          @click="category = c.key; genres = []; close()"
         >
           <span>{{ c.label }}</span>
           <span class="side-count">{{ c.count }}</span>

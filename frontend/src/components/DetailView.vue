@@ -12,11 +12,13 @@ const emit = defineEmits(['close', 'play', 'rematch', 'fix', 'locate'])
 const activeSeason = ref(null)
 const fixing = ref(false)
 const fixTitle = ref('')
+const showOverview = ref(false)
 
 const card = computed(() => props.detail.card)
 const files = computed(() => props.detail.files || [])
 /** 简介在 detail 顶层，不在 card 上 */
-const overview = computed(() => props.detail.overview || '暂无简介')
+const overview = computed(() => props.detail.overview || '')
+const needMore = computed(() => (overview.value || '').length > 90)
 
 const seasons = computed(() => {
   const set = new Set()
@@ -28,7 +30,6 @@ const seasons = computed(() => {
 
 const multiSeason = computed(() => seasons.value.length > 1)
 
-/** 多季时默认展开第一季 */
 const currentSeason = computed(() => {
   if (activeSeason.value !== null) {
     return activeSeason.value
@@ -42,14 +43,6 @@ const visibleFiles = computed(() => {
   }
   return files.value.filter((f) => (f.season ?? 0) === currentSeason.value)
 })
-
-function seasonCount(season) {
-  return files.value.filter((f) => (f.season ?? 0) === season).length
-}
-
-function selectSeason(season) {
-  activeSeason.value = season
-}
 
 const anchorFile = computed(() => visibleFiles.value[0] || files.value[0] || null)
 
@@ -90,25 +83,34 @@ function submitFix() {
   <div class="dv">
     <div class="dv-hero" :style="heroStyle">
       <div class="dv-hero-fade"></div>
+
+      <div class="dv-head">
+        <h1 class="dv-title">{{ card.title }}</h1>
+        <div class="dv-meta">
+          <span v-if="card.rating" class="dv-score">★ {{ card.rating.toFixed(1) }}</span>
+          <span v-for="(m, i) in metaLine" :key="i">{{ m }}</span>
+        </div>
+      </div>
     </div>
 
-    <div class="dv-content">
-      <h1 class="dv-title">{{ card.title }}</h1>
-
-      <div class="dv-meta">
-        <span v-if="card.rating" class="dv-score">★ {{ card.rating.toFixed(1) }}</span>
-        <span v-for="(m, i) in metaLine" :key="i">{{ m }}</span>
-      </div>
-
-      <div class="dv-actions">
+    <div class="dv-main">
+      <div class="dv-row">
         <button class="dv-play" :disabled="!files.length" @click="emit('play', visibleFiles[0] || files[0])">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
           播放
         </button>
-        <button class="dv-ghost" :disabled="rematching" @click="emit('rematch')">
-          {{ rematching ? '识别中…' : '重新识别' }}
-        </button>
-        <button class="dv-ghost" @click="fixing = !fixing">{{ fixing ? '收起' : '手动修改' }}</button>
+
+        <div class="dv-overview-wrap">
+          <p class="dv-overview">{{ overview || '暂无简介' }}</p>
+          <button v-if="needMore" class="dv-more" @click="showOverview = true">更多</button>
+        </div>
+
+        <div class="dv-tools">
+          <button class="dv-ghost" :disabled="rematching" @click="emit('rematch')">
+            {{ rematching ? '识别中…' : '重新识别' }}
+          </button>
+          <button class="dv-ghost" @click="fixing = !fixing">{{ fixing ? '收起' : '手动修改' }}</button>
+        </div>
       </div>
 
       <div v-if="fixing" class="dv-fix">
@@ -121,8 +123,6 @@ function submitFix() {
         <button class="dv-ok" :disabled="rematching || !fixTitle.trim()" @click="submitFix">确定</button>
       </div>
 
-      <p class="dv-overview">{{ overview }}</p>
-
       <template v-if="files.length">
         <div v-if="multiSeason" class="dv-seasons">
           <button
@@ -130,17 +130,20 @@ function submitFix() {
             :key="s"
             class="dv-season"
             :class="{ active: s === currentSeason }"
-            @click="selectSeason(s)"
+            @click="activeSeason = s"
           >
             {{ s === 0 ? '其他' : `第 ${s} 季` }}
-            <span class="dv-count">{{ seasonCount(s) }}</span>
+            <span class="dv-count">{{ files.filter((f) => (f.season ?? 0) === s).length }}</span>
           </button>
         </div>
 
         <div class="dv-episodes">
           <div v-for="file in visibleFiles" :key="file.id" class="dv-ep-cell">
             <button class="dv-episode" @click="emit('play', file)">
-              <span class="dv-ep-poster">{{ epLabel(file) }}</span>
+              <span class="dv-ep-thumb" :style="heroStyle">
+                <span class="dv-ep-mask"></span>
+                <span class="dv-ep-no">{{ epLabel(file) }}</span>
+              </span>
               <span class="dv-ep-name">{{ file.fileName }}</span>
             </button>
             <button class="dv-ep-locate" title="查看文件位置" @click.stop="emit('locate', file)">
@@ -161,6 +164,16 @@ function submitFix() {
         </div>
       </template>
     </div>
+
+    <div v-if="showOverview" class="dv-dialog" @click.self="showOverview = false">
+      <div class="dv-dialog-card">
+        <div class="dv-dialog-head">
+          <span>{{ card.title }}</span>
+          <button class="dv-dialog-close" @click="showOverview = false">×</button>
+        </div>
+        <p class="dv-dialog-text">{{ overview }}</p>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -170,47 +183,53 @@ function submitFix() {
   padding-bottom: 60px;
 }
 
-.dv-back {
-  display: none;
-}
-
-/* 大幅背景图：占满内容区上部，和封面竖版海报不是同一张 */
+/* 大幅背景图：占满上部，尽量不压暗 */
 .dv-hero {
   position: relative;
-  height: 68vh;
-  min-height: 380px;
+  height: 78vh;
+  min-height: 420px;
   margin: 0 -34px 0;
   background-size: cover;
-  background-position: center 25%;
+  background-position: center 22%;
   background-color: #12101a;
 }
 
 .dv-hero-fade {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(10, 9, 15, 0.2) 0%, rgba(10, 9, 15, 0.6) 55%, var(--wall-bg) 100%);
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(0, 0, 0, 0) 52%,
+    rgba(0, 0, 0, 0.45) 78%,
+    var(--wall-bg) 100%
+  );
 }
 
-.dv-content {
-  position: relative;
-  margin-top: -110px;
-  max-width: 1180px;
+/* 标题压在图上 */
+.dv-head {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 26px;
+  padding: 0 4px;
 }
 
 .dv-title {
-  margin: 0 0 10px;
-  font-size: 32px;
-  line-height: 1.2;
-  color: var(--text);
+  margin: 0 0 8px;
+  font-size: 34px;
+  line-height: 1.15;
+  color: #fff;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.75);
 }
 
 .dv-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
-  margin-bottom: 20px;
+  gap: 14px;
   font-size: 13px;
-  color: var(--muted);
+  color: rgba(255, 255, 255, 0.82);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7);
 }
 
 .dv-score {
@@ -218,31 +237,39 @@ function submitFix() {
   font-weight: 600;
 }
 
-.dv-actions {
+.dv-main {
+  position: relative;
+  padding-top: 4px;
+}
+
+/* 播放按钮 + 简介同一行 */
+.dv-row {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 18px;
+  align-items: flex-start;
+  gap: 22px;
+  margin: 0 0 22px;
 }
 
 .dv-play {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 42px;
-  padding: 0 30px;
+  justify-content: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  width: 210px;
+  height: 40px;
   border: none;
-  border-radius: 8px;
+  border-radius: 6px;
   background: #0b0b0f;
   color: #fff;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
+  transition: background 0.2s;
 }
 
 .dv-play:hover:not(:disabled) {
-  background: #1b1b22;
+  background: #1f1f27;
 }
 
 .dv-play:disabled {
@@ -250,15 +277,53 @@ function submitFix() {
   cursor: not-allowed;
 }
 
+/* 简介：两行截断 + 右下角“更多” */
+.dv-overview-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.dv-overview {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.dv-more {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 0 0 0 26px;
+  border: none;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, var(--wall-bg) 45%);
+  color: var(--accent);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.dv-tools {
+  display: flex;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
 .dv-ghost {
-  height: 42px;
-  padding: 0 16px;
-  border-radius: 8px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 6px;
   border: 1px solid var(--line);
   background: transparent;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12.5px;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .dv-ghost:hover {
@@ -296,19 +361,11 @@ function submitFix() {
   cursor: pointer;
 }
 
-.dv-overview {
-  max-width: 920px;
-  margin: 0 0 28px;
-  font-size: 13.5px;
-  line-height: 1.9;
-  color: #b9bdc8;
-}
-
 .dv-seasons {
   display: flex;
   flex-wrap: wrap;
   gap: 24px;
-  margin-bottom: 22px;
+  margin-bottom: 20px;
   border-bottom: 1px solid var(--line);
   padding-bottom: 12px;
 }
@@ -344,13 +401,15 @@ function submitFix() {
   opacity: 0.65;
 }
 
+/* 单集：横向长条，铺到界面最右边 */
 .dv-episodes {
   display: flex;
-  gap: 16px;
+  gap: 14px;
   overflow-x: auto;
   scrollbar-width: none;
-  padding-bottom: 8px;
-  margin-bottom: 30px;
+  padding: 6px 0 10px;
+  margin: 0 -34px 26px 0;
+  padding-right: 34px;
 }
 
 .dv-episodes::-webkit-scrollbar {
@@ -359,13 +418,13 @@ function submitFix() {
 
 .dv-ep-cell {
   position: relative;
-  flex: 0 0 208px;
+  flex: 0 0 158px;
 }
 
 .dv-episode {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
   padding: 0;
   border: none;
@@ -374,28 +433,45 @@ function submitFix() {
   cursor: pointer;
 }
 
-.dv-ep-poster {
+.dv-ep-thumb {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   aspect-ratio: 16 / 9;
-  border-radius: 8px;
-  background: linear-gradient(135deg, #241f33, #16131f);
-  border: 1px solid var(--line);
-  color: #d6d9e2;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  transition: border-color 0.2s, transform 0.2s;
+  border-radius: 7px;
+  background-size: cover;
+  background-position: center;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-.dv-episode:hover .dv-ep-poster {
+.dv-ep-mask {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.62));
+}
+
+.dv-ep-no {
+  position: relative;
+  z-index: 1;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: 0.04em;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+}
+
+/* 悬浮上浮 */
+.dv-ep-cell:hover .dv-ep-thumb {
+  transform: translateY(-6px);
+  box-shadow: 0 14px 26px rgba(0, 0, 0, 0.5);
   border-color: rgba(255, 176, 46, 0.6);
-  transform: translateY(-2px);
 }
 
 .dv-ep-name {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -404,14 +480,15 @@ function submitFix() {
 
 .dv-ep-locate {
   position: absolute;
-  top: 6px;
-  right: 6px;
-  padding: 3px 8px;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(10, 9, 15, 0.72);
-  color: #c9ccd6;
-  font-size: 11px;
+  top: 5px;
+  right: 5px;
+  z-index: 2;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(10, 9, 15, 0.75);
+  color: #d6d9e2;
+  font-size: 10.5px;
   opacity: 0;
   cursor: pointer;
   transition: opacity 0.18s;
@@ -452,17 +529,67 @@ function submitFix() {
   text-decoration: none;
 }
 
-@media (max-width: 680px) {
+/* 简介弹框 */
+.dv-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.dv-dialog-card {
+  width: min(620px, 100%);
+  max-height: 70vh;
+  overflow-y: auto;
+  background: var(--bg-soft);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px 22px;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
+}
+
+.dv-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.dv-dialog-close {
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.dv-dialog-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.9;
+  color: var(--text);
+}
+
+@media (max-width: 1024px) {
   .dv-hero {
-    height: 250px;
+    height: 52vh;
   }
 
-  .dv-content {
-    margin-top: -70px;
+  .dv-row {
+    flex-wrap: wrap;
   }
 
-  .dv-title {
-    font-size: 22px;
+  .dv-play {
+    width: 100%;
   }
 }
 </style>
