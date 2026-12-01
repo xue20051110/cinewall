@@ -44,10 +44,11 @@ public class LibraryController {
         return library.detail(id);
     }
 
-    /** 单条重新识别：详情页里发现匹配错了，点一下就地修 */
+    /** 单条重新识别：详情页里发现匹配错了，点一下就地修；带 title 表示用户手动指定片名 */
     @PostMapping("/media/{id}/rematch")
-    public java.util.Map<String, Object> rematchOne(@PathVariable Long id) {
-        boolean ok = library.rematchItem(id);
+    public java.util.Map<String, Object> rematchOne(@PathVariable Long id,
+                                                    @RequestParam(required = false) String title) {
+        boolean ok = library.rematchItem(id, title);
         return Map.of("ok", ok);
     }
 

@@ -290,6 +290,11 @@ public class MetadataService {
             }
             return 0;
         }
+        // 极短字符串做模糊匹配毫无意义："36完" 和 "36" 的 dice 相似度有 0.67，
+        // 足以越过匹配阈值，把一集电视剧认成一部叫《36》的电影。
+        if (x.length() < 3 || y.length() < 3) {
+            return 0;
+        }
         return dice(x, y);
     }
 

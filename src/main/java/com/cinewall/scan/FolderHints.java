@@ -28,7 +28,8 @@ public final class FolderHints {
     private static final Pattern JUNK = Pattern.compile(
             "(?i)(\\d{3,4}p|\\b4k\\b|\\b8k\\b|remux|blu-?ray|web-?dl|webrip|hdtv|hdr|sdr"
                     + "|ddp|amzn|nf|dsnp|内封|内嵌|外挂|字幕|简英|简中|双语|特效|原盘|高码"
-                    + "|重制|修复|合集|全集|第.{1,3}季|season|disc\\d|cd\\d)");
+                    + "|重制|修复|合集|全集|第.{1,3}季|season|disc\\d|cd\\d"
+                    + "|全\\s*\\d+\\s*集|\\d+\\s*集全|更新至\\s*\\d+|完结|\\d+(\\.\\d+)?\\s*[gG]\\b)");
 
     private static final Pattern BRACKETS = Pattern.compile("\\[[^\\]]*]|【[^】]*】|\\([^)]*\\)|（[^）]*）|\\{[^}]*}");
 
@@ -157,10 +158,11 @@ public final class FolderHints {
         if (t.length() <= 1) {
             return true;
         }
-        // 只有季集号：S02E05 / E05 / S02 / 05
+        // 只有季集号：S02E05 / E05 / S02 / 05 / 36完 / 12集
         return t.matches("^s\\d{1,2}(e\\d{1,3})?$")
                 || t.matches("^e\\d{1,3}$")
                 || t.matches("^ep?\\d{1,3}$")
-                || t.matches("^\\d{1,4}$");
+                || t.matches("^\\d{1,4}$")
+                || t.matches("^第?\\s*\\d{1,4}\\s*(完|集|话|話|回|end|final)?$");
     }
 }

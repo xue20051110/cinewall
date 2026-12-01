@@ -29,6 +29,8 @@ public final class FileNameParser {
     private static final Pattern START_EP = Pattern.compile("^(\\d{1,3})(?=[\\s._\\-\\[\\]()]|$)");
     /** "19、借物少女艾莉缇2010" / "117.借东西的小人" —— 开头数字是收藏列表编号，不是片名 */
     private static final Pattern LIST_PREFIX = Pattern.compile("^\\d{1,4}\\s*[、．。，,.：:）)]\\s*(?=\\D)");
+    /** 整个文件名就是"36完"/"12集"/"第8话"：集号 + 完结标记，没有片名 */
+    private static final Pattern BARE_EP_SUFFIX = Pattern.compile("^第?\\s*(\\d{1,3})\\s*(完|集|话|話)$");
     /** 标题末尾的季标记：S01 / S1 / 第一季 */
     private static final Pattern TRAILING_SEASON =
             Pattern.compile("(?i)\\s*(s\\d{1,2}|第\\s*[0-9一二三四五六七八九十]+\\s*季)$");
@@ -105,6 +107,13 @@ public final class FileNameParser {
                 Matcher hash = HASH_EP.matcher(work);
                 if (hash.find()) {
                     episode = Integer.parseInt(hash.group(1));
+                }
+            }
+            if (episode == null) {
+                Matcher bare = BARE_EP_SUFFIX.matcher(work.trim());
+                if (bare.find()) {
+                    episode = Integer.parseInt(bare.group(1));
+                    markerAtStart = true;
                 }
             }
             if (episode == null) {

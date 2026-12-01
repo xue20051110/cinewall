@@ -224,10 +224,54 @@ public class LibraryService {
 
     /** 单条重新识别（详情页的"重新识别"按钮） */
     public boolean rematchItem(Long id) {
-        return items.findById(id).map(item -> {
-            metadata.clearCaches();
-            return rematchOne(item);
-        }).orElse(false);
+        return rematchItem(id, null);
+    }
+
+    /**
+     * 单条重新识别；给了 titles 就用用户输入的名字当首选候选，
+     * 用户可以借此纠正那些"规则怎么都认不对"的片子。
+     */
+    public boolean rematchItem(Long id, String userTitle) {
+        MediaItem item = items.findById(id).orElse(null);
+        if (item == null) {
+            return false;
+        }
+        metadata.clearCaches();
+
+        if (userTitle != null && !userTitle.isBlank()) {
+            String input = userTitle.trim();
+            ParsedName parsed = FileNameParser.parse(input);
+            List<String> candidates = new ArrayList<>();
+            candidates.add(input);
+            String titleOnly = parsed.title();
+            if (titleOnly != null && !titleOnly.isBlank() && !"未知影片".equals(titleOnly)
+                    && !candidates.contains(titleOnly)) {
+                candidates.add(titleOnly);
+            }
+            for (MediaFile file : files.findByMediaItemIdOrderBySeasonAscEpisodeAsc(id)) {
+                if (file.getPath() != null) {
+                    for (String hint : FolderHints.candidates(file.getPath())) {
+                        if (!candidates.contains(hint)) {
+                            candidates.add(hint);
+                        }
+                    }
+                }
+            }
+            // 用户往往只输入片名，不知道它是电影还是剧集 —— 两种都试一遍
+            MediaType preferred = item.getType() == null ? MediaType.SHOW : item.getType();
+            MediaType other = preferred == MediaType.SHOW ? MediaType.MOVIE : MediaType.SHOW;
+            for (MediaType type : List.of(preferred, other)) {
+                ParsedName effective = new ParsedName(input, parsed.year(),
+                        type == MediaType.SHOW ? 1 : null,
+                        type == MediaType.SHOW ? 1 : null);
+                MetadataService.MatchResult match = metadata.match(effective, candidates);
+                if (match.candidate() != null && match.status() != MatchStatus.UNMATCHED) {
+                    return applyMetadata(item, match);
+                }
+            }
+            return false;
+        }
+        return rematchOne(item);
     }
 
     private boolean rematchOne(MediaItem item) {
@@ -375,6 +419,8 @@ public class LibraryService {
             candidates.add(parsed.title());
         }
         ParsedName effective = new ParsedName(candidates.get(0), parsed.year(),
+                parsed.season(), parsed.episode());
+        log.debug("prepare {} -> candidates={} episode={}-{}", video.name(), candidates,
                 parsed.season(), parsed.episode());
         return new Pending(video, parsed, effective, candidates, folderKey,
                 FolderHints.isWeakTitle(parsed.title()));

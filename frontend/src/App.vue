@@ -45,6 +45,8 @@ watch(anyOverlay, (open) => {
 })
 const progress = ref(null)
 const rematching = ref(false)
+const fixing = ref(false)
+const fixTitle = ref('')
 const activeSeason = ref(null)
 
 /** 详情页背景用横版剧照（和封面竖版海报不是同一张） */
@@ -216,6 +218,30 @@ async function pollScan() {
     await loadLibrary()
     toast.value = progress.value.message
     setTimeout(() => (toast.value = ''), 6000)
+  }
+}
+
+/** 用用户输入的名字重新刮削 */
+async function applyFix() {
+  const id = detail.value?.card?.id
+  const title = fixTitle.value.trim()
+  if (!id || !title || rematching.value) return
+  rematching.value = true
+  try {
+    const res = await fetch(`/api/media/${id}/rematch?title=${encodeURIComponent(title)}`, { method: 'POST' })
+    const body = await res.json()
+    await loadLibrary()
+    detail.value = await (await fetch(`/api/media/${id}`)).json()
+    toast.value = body.ok ? '已按「' + title + '」重新识别' : '没找到这个片名，换个说法试试'
+    if (body.ok) {
+      fixing.value = false
+      fixTitle.value = ''
+    }
+  } catch (e) {
+    toast.value = '修改失败：' + e.message
+  } finally {
+    rematching.value = false
+    setTimeout(() => (toast.value = ''), 4000)
   }
 }
 
@@ -451,6 +477,21 @@ function epLabel(file) {
             <button class="rematch" :disabled="rematching" @click="rematchCurrent">
               {{ rematching ? '识别中…' : '重新识别' }}
             </button>
+            <button class="rematch" @click="fixing = !fixing">
+              {{ fixing ? '收起' : '手动修改' }}
+            </button>
+
+            <div v-if="fixing" class="fix-row">
+              <input
+                v-model="fixTitle"
+                type="text"
+                placeholder="输入正确的片名，可带年份，如：乔家的儿女 2021"
+                @keyup.enter="applyFix"
+              />
+              <button class="fix-ok" :disabled="rematching || !fixTitle.trim()" @click="applyFix">
+                {{ rematching ? '识别中…' : '确定' }}
+              </button>
+            </div>
           </div>
         </div>
 

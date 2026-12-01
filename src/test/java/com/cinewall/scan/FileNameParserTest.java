@@ -3,6 +3,7 @@ package com.cinewall.scan;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -86,6 +87,14 @@ class FileNameParserTest {
         ParsedName parsed = FileNameParser.parse("2007 EP18-21 BD1080P English - BDYS.mkv");
         assertEquals(18, parsed.episode());
         assertTrue(parsed.isEpisode());
+    }
+
+    @Test
+    void treatsEpisodeNumberWithSuffixAsWeak() {
+        assertTrue(FolderHints.isWeakTitle("36完"));
+        assertTrue(FolderHints.isWeakTitle("12集"));
+        assertTrue(FolderHints.isWeakTitle("第12话"));
+        assertFalse(FolderHints.isWeakTitle("乔家的儿女"));
     }
 
     @Test

@@ -727,6 +727,47 @@ code {
   cursor: progress;
 }
 
+/* 手动修改片名 */
+.fix-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.fix-row input {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-size: 13px;
+  outline: none;
+}
+
+.fix-row input:focus {
+  border-color: rgba(255, 176, 46, 0.6);
+}
+
+.fix-ok {
+  height: 38px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 9px;
+  background: linear-gradient(135deg, var(--accent), #ff8a3d);
+  color: #1a1206;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fix-ok:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .player {
   width: 100%;
   margin-top: 22px;
