@@ -57,7 +57,7 @@ public final class FolderHints {
                 continue;
             }
             String cleaned = clean(stripped);
-            if (!cleaned.isBlank()) {
+            if (!cleaned.isBlank() && !isJunkCandidate(cleaned)) {
                 // 目录名本身也可能带集号（"Jigokuraku - 13 (BD"），再解析一遍把集号剥掉
                 String title = FileNameParser.parse(cleaned).title();
                 if (!title.isBlank() && !"未知影片".equals(title)) {
@@ -96,7 +96,7 @@ public final class FolderHints {
                 continue;
             }
             String cleaned = clean(stripped);
-            if (cleaned.isBlank()) {
+            if (cleaned.isBlank() || isJunkCandidate(cleaned)) {
                 continue;
             }
             String title = FileNameParser.parse(cleaned).title();
@@ -108,6 +108,9 @@ public final class FolderHints {
                 break;
             }
         }
+        // 短的更像片名（"辐射" 比 "F 辐射 附第1季" 更像），排前面能提高搜中率。
+        // 稳定排序：等长的保持"由近到远"的原有顺序。
+        out.sort(java.util.Comparator.comparingInt(String::length));
         return out;
     }
 
@@ -115,6 +118,23 @@ public final class FolderHints {
     private static String stripQuality(String raw) {
         String s = JUNK.matcher(raw).replaceAll(" ");
         return s.replaceAll("\\s+", " ").trim();
+    }
+
+    /** 去掉画质词后什么都不剩的名字，不该拿去搜 TMDB（"S01 +"、"1080P"、"1" 这种） */
+    private static boolean isJunkCandidate(String cleaned) {
+        String t = cleaned.trim();
+        if (t.length() < 2) {
+            return true;
+        }
+        // 季号残留：S01 / S01 + / S1- / 第2季
+        if (t.matches("(?i)^s\\d{1,2}\\s*[+\\-·]*$")) {
+            return true;
+        }
+        if (t.matches("^第\\s*[0-9一二三四五六七八九十]{1,2}\\s*季$")) {
+            return true;
+        }
+        // 去掉标点后只剩一个字符，也没有检索价值
+        return t.replaceAll("[^\\p{IsHan}A-Za-z0-9]", "").length() < 2;
     }
 
     /** 去掉目录名里的方括号内容和多余标点 */

@@ -46,7 +46,7 @@ public class MetadataService {
     private final Map<String, MatchResult> cache = new ConcurrentHashMap<>();
     /** 按 query 缓存 TMDB 结果：同一部剧的几十集只会真的搜一次 */
     private final Map<String, List<MetadataCandidate>> searchCache = new ConcurrentHashMap<>();
-    private static final int MAX_TITLE_CANDIDATES = 2;
+    private static final int MAX_TITLE_CANDIDATES = 3;
     private static final int MAX_QUERY_VARIANTS = 3;
 
     public MetadataService(MetadataProvider provider, AppProperties props,
