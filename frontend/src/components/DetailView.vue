@@ -515,39 +515,46 @@ html[data-theme="light"] .dv-play:hover:not(:disabled) {
 .dv-ep-thumb {
   position: relative;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: flex-end;
+  justify-content: flex-start;
   width: 158px;
   height: 89px;
   border-radius: 7px;
   background-size: cover;
   background-position: center;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: transform 0.18s ease, border-color 0.18s ease;
 }
 
 .dv-ep-mask {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.62));
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0%, rgba(0, 0, 0, 0.55) 100%);
+  transition: opacity 0.18s ease;
 }
 
 .dv-ep-no {
   position: relative;
   z-index: 1;
-  font-size: 13px;
+  margin: 0 0 7px 8px;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.6);
+  font-size: 11px;
   font-weight: 700;
   color: #fff;
-  letter-spacing: 0.04em;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+  letter-spacing: 0.03em;
 }
 
-/* 悬浮上浮 */
+/* 悬浮：只轻微放大并高亮描边，不做位移 */
 .dv-ep-cell:hover .dv-ep-thumb {
-  transform: translateY(-6px);
-  box-shadow: 0 14px 26px rgba(0, 0, 0, 0.5);
-  border-color: rgba(255, 176, 46, 0.6);
+  transform: scale(1.035);
+  border-color: rgba(255, 176, 46, 0.85);
+}
+
+.dv-ep-cell:hover .dv-ep-mask {
+  opacity: 0.55;
 }
 
 .dv-ep-name {
@@ -564,18 +571,23 @@ html[data-theme="light"] .dv-play:hover:not(:disabled) {
   right: 5px;
   z-index: 2;
   padding: 2px 7px;
-  border-radius: 5px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(10, 9, 15, 0.75);
-  color: #d6d9e2;
+  border-radius: 4px;
+  border: none;
+  background: rgba(0, 0, 0, 0.66);
+  color: #e5e7eb;
   font-size: 10.5px;
   opacity: 0;
   cursor: pointer;
-  transition: opacity 0.18s;
+  transition: opacity 0.18s, background 0.18s;
 }
 
 .dv-ep-cell:hover .dv-ep-locate {
   opacity: 1;
+}
+
+.dv-ep-locate:hover {
+  background: rgba(255, 176, 46, 0.9);
+  color: #1a1206;
 }
 
 .dv-file-info {
