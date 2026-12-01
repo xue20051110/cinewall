@@ -116,8 +116,17 @@ public class MetadataService {
             pool.putAll(recall(TitleNormalizer.queries(title), parsed.year(), type));
         }
         if (pool.isEmpty()) {
+            // 去掉年份再试一次（年份写错很常见）
             for (String title : limitedTitles) {
                 pool.putAll(recall(TitleNormalizer.queries(title), null, type));
+            }
+        }
+        if (pool.isEmpty()) {
+            // 换个类型再试：动画的"剧场版/完结篇"常常在 TMDB 上归到另一边，
+            // 比如《进击的巨人 完结篇》既可能是剧集特辑，也可能是电影。
+            MediaType alt = type == MediaType.SHOW ? MediaType.MOVIE : MediaType.SHOW;
+            for (String title : limitedTitles) {
+                pool.putAll(recall(TitleNormalizer.queries(title), parsed.year(), alt));
             }
         }
 
