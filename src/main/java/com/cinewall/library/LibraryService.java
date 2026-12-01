@@ -228,6 +228,23 @@ public class LibraryService {
     }
 
     /**
+     * 该按哪些类型去搜。
+     *
+     * <p>文件里已经带 S01E01 / 第5集 这种集号时，它显然是剧集——只搜剧集，
+     * 绝不再拿同名的电影来凑（"辐射" 会被认成 2022 年那部同名纪录片）。
+     * 没有集号信息时才两种都试。
+     */
+    private List<MediaType> typesToTry(MediaItem item) {
+        boolean hasEpisodes = files.findByMediaItemIdOrderBySeasonAscEpisodeAsc(item.getId())
+                .stream().anyMatch(f -> f.getEpisode() != null || f.getSeason() != null);
+        if (hasEpisodes) {
+            return List.of(MediaType.SHOW);
+        }
+        MediaType preferred = item.getType() == null ? MediaType.SHOW : item.getType();
+        return List.of(preferred, preferred == MediaType.SHOW ? MediaType.MOVIE : MediaType.SHOW);
+    }
+
+    /**
      * 单条重新识别；给了 titles 就用用户输入的名字当首选候选，
      * 用户可以借此纠正那些"规则怎么都认不对"的片子。
      */
@@ -257,10 +274,8 @@ public class LibraryService {
                     }
                 }
             }
-            // 用户往往只输入片名，不知道它是电影还是剧集 —— 两种都试一遍
-            MediaType preferred = item.getType() == null ? MediaType.SHOW : item.getType();
-            MediaType other = preferred == MediaType.SHOW ? MediaType.MOVIE : MediaType.SHOW;
-            for (MediaType type : List.of(preferred, other)) {
+            // 用户往往只输入片名，不知道它是电影还是剧集 —— 两种都试（有集号时只搜剧集）
+            for (MediaType type : typesToTry(item)) {
                 ParsedName effective = new ParsedName(input, parsed.year(),
                         type == MediaType.SHOW ? 1 : null,
                         type == MediaType.SHOW ? 1 : null);
@@ -293,10 +308,17 @@ public class LibraryService {
             if (candidates.isEmpty()) {
                 candidates.add(item.getTitle());
             }
-            ParsedName parsed = new ParsedName(candidates.get(0), item.getReleaseYear(), null, null);
-            MetadataService.MatchResult match = metadata.match(parsed, candidates);
-            return match.candidate() != null && match.status() != MatchStatus.UNMATCHED
-                    && applyMetadata(item, match);
+            // 电影和剧集都试（有条目集号时只会搜剧集，见 typesToTry）
+            for (MediaType type : typesToTry(item)) {
+                ParsedName parsed = new ParsedName(candidates.get(0), item.getReleaseYear(),
+                        type == MediaType.SHOW ? 1 : null,
+                        type == MediaType.SHOW ? 1 : null);
+                MetadataService.MatchResult match = metadata.match(parsed, candidates);
+                if (match.candidate() != null && match.status() != MatchStatus.UNMATCHED) {
+                    return applyMetadata(item, match);
+                }
+            }
+            return false;
         } catch (Exception e) {
             log.warn("rematch failed for [{}]: {}", item.getTitle(), e.getMessage());
             return false;
@@ -602,6 +624,14 @@ public class LibraryService {
 
     private boolean applyMetadata(MediaItem item, MetadataService.MatchResult match) {
         MetadataCandidate candidate = match.candidate();
+
+        // 兜底保护：这个条目已经有 S01E01 这类集号了，绝不接受一个电影类型的候选
+        if (candidate.type() == MediaType.MOVIE
+                && files.findByMediaItemIdOrderBySeasonAscEpisodeAsc(item.getId())
+                        .stream().anyMatch(f -> f.getEpisode() != null || f.getSeason() != null)) {
+            log.warn("拒绝把剧集条目匹配成电影：[{}] × [{}]", item.getTitle(), candidate.title());
+            return false;
+        }
 
         // 同一个 TMDB 条目已经被别的 MediaItem 占了（同一部剧的两个目录）→ 合并而不是覆盖
         Optional<MediaItem> claimed = items.findByTmdbId(candidate.externalId());
