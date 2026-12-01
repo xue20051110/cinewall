@@ -154,6 +154,9 @@ public class LibraryService {
         }
 
         int merged = mergeDuplicates();
+        // 老数据里季号是空的（以前没从目录推断），增量扫描会跳过这些文件，
+        // 所以这里按路径回填一次，不用整库重扫
+        int seasonsFilled = backfillSeasons();
         // 增量扫描会跳过已入库文件，之前失败的条目永远没机会重试——这里补一刀
         int retried = retryUnmatched(40);
         fillPostersAsync();
@@ -486,6 +489,26 @@ public class LibraryService {
         for (Pending p : pending) {
             p.match = cache.getOrDefault(p.key(), fallback);
         }
+    }
+
+    /** 给历史数据补季号：只处理"有集号但没季号"的文件 */
+    private int backfillSeasons() {
+        int filled = 0;
+        for (MediaFile file : files.findAll()) {
+            if (file.getSeason() != null || file.getEpisode() == null || file.getPath() == null) {
+                continue;
+            }
+            Integer season = FolderHints.seasonFromPath(file.getPath());
+            if (season != null) {
+                file.setSeason(season);
+                files.save(file);
+                filled++;
+            }
+        }
+        if (filled > 0) {
+            log.info("回填季号：{} 个文件", filled);
+        }
+        return filled;
     }
 
     /** 把一个文件挂到已有条目上 */
