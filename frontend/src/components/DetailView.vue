@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
 const props = defineProps({
   detail: { type: Object, required: true },
@@ -18,7 +18,18 @@ const card = computed(() => props.detail.card)
 const files = computed(() => props.detail.files || [])
 /** 简介在 detail 顶层，不在 card 上 */
 const overview = computed(() => props.detail.overview || '')
-const needMore = computed(() => (overview.value || '').length > 90)
+
+/** 简介是否真的被两行截断（按实际渲染高度判断，而不是字数） */
+const overviewEl = ref(null)
+const overflows = ref(false)
+
+function measureOverview() {
+  const el = overviewEl.value
+  overflows.value = !!el && el.scrollHeight > el.clientHeight + 1
+}
+
+onMounted(() => nextTick(measureOverview))
+watch(() => props.detail, () => nextTick(measureOverview))
 
 const seasons = computed(() => {
   const set = new Set()
@@ -75,6 +86,7 @@ function fmtSize(bytes) {
 function submitFix() {
   const title = fixTitle.value.trim()
   if (!title) return
+  fixing.value = false
   emit('fix', title)
 }
 
@@ -106,8 +118,8 @@ function openFix() {
         </button>
 
         <div class="dv-overview-wrap">
-          <p class="dv-overview">{{ overview || '暂无简介' }}</p>
-          <button v-if="needMore" class="dv-more" @click="showOverview = true">更多</button>
+          <p ref="overviewEl" class="dv-overview">{{ overview || '暂无简介' }}</p>
+          <button v-if="overflows" class="dv-more" @click="showOverview = true">更多</button>
         </div>
 
         <div class="dv-tools">
@@ -126,7 +138,7 @@ function openFix() {
             <input
               v-model="fixTitle"
               type="text"
-              placeholder="例如：乔家的儿女 2021"
+              placeholder="例如：肖申克的救赎 1994"
               @keyup.enter="submitFix"
             />
             <button class="dv-ok" :disabled="rematching || !fixTitle.trim()" @click="submitFix">
@@ -266,6 +278,7 @@ function openFix() {
   margin: 0 0 22px;
 }
 
+/* 播放按钮：深色主题用白底黑字，浅色主题用黑底白字 */
 .dv-play {
   display: inline-flex;
   align-items: center;
@@ -276,16 +289,25 @@ function openFix() {
   height: 40px;
   border: none;
   border-radius: 6px;
-  background: #0b0b0f;
-  color: #fff;
+  background: #ffffff;
+  color: #0b0b0f;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background 0.2s, color 0.2s;
 }
 
 .dv-play:hover:not(:disabled) {
-  background: #1f1f27;
+  background: #e6e6ec;
+}
+
+html[data-theme="light"] .dv-play {
+  background: #0b0b0f;
+  color: #ffffff;
+}
+
+html[data-theme="light"] .dv-play:hover:not(:disabled) {
+  background: #22222a;
 }
 
 .dv-play:disabled {

@@ -220,6 +220,7 @@ async function applyFix(title) {
   const clean = (title || '').trim()
   if (!id || !clean || rematching.value) return
   rematching.value = true
+  toast.value = '正在按「' + clean + '」重新识别…'
   try {
     const res = await fetch(`/api/media/${id}/rematch?title=${encodeURIComponent(clean)}`, { method: 'POST' })
     const body = await res.json()
