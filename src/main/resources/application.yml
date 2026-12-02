@@ -61,10 +61,11 @@ cinewall:
     refresh-command: ${SCAN_REFRESH_COMMAND:}
 
   # 本地播放器：点「用 mpv 打开」时由后端启动，播放器需和后端在同一台机器
+  # --ontop：窗口置顶，否则会被浏览器盖在下面
   player:
     enabled: ${PLAYER_ENABLED:true}
     command: ${PLAYER_COMMAND:mpv}
-    args: ${PLAYER_ARGS:--force-window=yes}
+    args: ${PLAYER_ARGS:--force-window=yes --ontop}
 
   # LLM 兜底：默认关闭。开启后只在规则识别失败时调用，结果会写进 name_mapping 缓存
   # mode=api 需要 AI_API_KEY；mode=ollama 时 base-url 填 http://localhost:11434，key 随便填
