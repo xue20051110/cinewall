@@ -44,15 +44,18 @@ public class StreamController {
     private final MediaFileRepository files;
     private final StorageProvider storage;
     private final ExternalPlayer player;
+    private final com.cinewall.library.WatchHistoryService historyService;
     private final HttpClient remoteHttp;
 
     @org.springframework.beans.factory.annotation.Value("${server.port:8080}")
     private int serverPort;
 
-    public StreamController(MediaFileRepository files, StorageProvider storage, ExternalPlayer player) {
+    public StreamController(MediaFileRepository files, StorageProvider storage, ExternalPlayer player,
+                            com.cinewall.library.WatchHistoryService historyService) {
         this.files = files;
         this.storage = storage;
         this.player = player;
+        this.historyService = historyService;
         this.remoteHttp = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     }
 
@@ -71,10 +74,12 @@ public class StreamController {
         MediaFile file = files.findById(fileId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "文件不存在"));
         String url = "http://127.0.0.1:" + serverPort + "/api/stream/" + fileId;
-        player.open(url, file.getFileName());
+        Integer resume = historyService.resumeSeconds(fileId).orElse(null);
+        player.open(url, file.getFileName(), resume);
         return java.util.Map.of(
                 "ok", true,
                 "player", player.commandLabel(),
+                "resumeSeconds", resume == null ? 0 : resume,
                 "fileName", file.getFileName());
     }
 

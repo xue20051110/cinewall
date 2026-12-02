@@ -51,6 +51,13 @@ public class ExternalPlayer {
      * @throws IllegalStateException 播放器没启用或启动失败
      */
     public void open(String url, String title) {
+        open(url, title, null);
+    }
+
+    /**
+     * @param startSeconds 从这个秒数开始播（续播），null 表示从头
+     */
+    public void open(String url, String title, Integer startSeconds) {
         if (!enabled()) {
             throw new IllegalStateException("本地播放器未启用");
         }
@@ -63,6 +70,9 @@ public class ExternalPlayer {
                     command.add(arg);
                 }
             }
+        }
+        if (startSeconds != null && startSeconds > 0) {
+            command.add("--start=" + startSeconds);
         }
         if (title != null && !title.isBlank()) {
             command.add("--title=" + title);

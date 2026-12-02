@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import GlowSearch from './components/GlowSearch.vue'
 import HeroCarousel from './components/HeroCarousel.vue'
+import RecentlyWatched from './components/RecentlyWatched.vue'
 import MediaCard from './components/MediaCard.vue'
 import ThemeSwitch from './components/ThemeSwitch.vue'
 import AiSettingsModal from './components/AiSettingsModal.vue'
@@ -35,14 +36,13 @@ function toggleGenre(id) {
   }
 }
 const detail = ref(null)
-const playing = ref(null)
 const toast = ref('')
 const config = ref({ tmdbEnabled: true, libraryRoot: '', externalPlayer: null })
 const showAi = ref(false)
 const locationFile = ref(null)
 
 /** 有任何弹层打开时锁住页面滚动，避免滚轮穿透到后面的海报墙 */
-const anyOverlay = computed(() => !!(playing.value || showAi.value || locationFile.value))
+const anyOverlay = computed(() => !!(showAi.value || locationFile.value))
 
 watch(anyOverlay, (open) => {
   document.body.style.overflow = open ? 'hidden' : ''
@@ -272,7 +272,6 @@ async function rematchCurrent() {
 }
 
 async function open(item) {
-  playing.value = null
   try {
     detail.value = await (await fetch(`/api/media/${item.id}`)).json()
     window.scrollTo({ top: 0 })
@@ -283,11 +282,6 @@ async function open(item) {
 
 function close() {
   detail.value = null
-  playing.value = null
-}
-
-function play(file) {
-  if (file) playing.value = file
 }
 
 /** 用本机播放器（mpv）打开 */
@@ -299,11 +293,27 @@ async function openExternal(file) {
     if (!res.ok) {
       throw new Error(body.message || '启动失败')
     }
-    toast.value = '已在 ' + (body.player || 'mpv') + ' 中打开'
+    const resume = body.resumeSeconds
+    toast.value = resume
+      ? `已从 ${fmtClock(resume)} 继续播放（${body.player || 'mpv'}）`
+      : '已在 ' + (body.player || 'mpv') + ' 中打开'
   } catch (e) {
     toast.value = '打开失败：' + e.message
   }
   setTimeout(() => (toast.value = ''), 5000)
+}
+
+function fmtClock(seconds) {
+  const s = Math.floor(seconds % 60)
+  const m = Math.floor(seconds / 60)
+  return `${m}:${String(s).padStart(2, '0')}`
+}
+
+/** 从「最近观看」点进来：打开对应条目 */
+function openHistory(item) {
+  if (item && item.itemId) {
+    open({ id: item.itemId })
+  }
 }
 
 async function copyName(name) {
@@ -443,6 +453,8 @@ function epLabel(file) {
       <template v-else>
         <HeroCarousel v-if="showHero" :items="heroItems" @open="open" />
 
+        <RecentlyWatched v-if="showHero" @open="openHistory" />
+
         <section class="grid">
           <MediaCard v-for="item in matchedItems" :key="item.id" :item="item" @open="open" />
         </section>
@@ -496,7 +508,6 @@ function epLabel(file) {
           :rematching="rematching"
           :external-player="config.externalPlayer"
           @close="close"
-          @play="play"
           @external="openExternal"
           @rematch="rematchCurrent"
           @fix="applyFix"
@@ -504,12 +515,5 @@ function epLabel(file) {
         />
       </div>
     </Transition>
-
-    <div v-if="playing" class="modal" @click.self="playing = null">
-      <div class="player-wrap">
-        <video :src="playing.streamUrl" controls autoplay playsinline />
-        <p class="player-name">{{ playing.fileName }}</p>
-      </div>
-    </div>
   </div>
 </template>

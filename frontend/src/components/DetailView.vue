@@ -9,7 +9,7 @@ const props = defineProps({
   externalPlayer: { type: Object, default: null }
 })
 
-const emit = defineEmits(['close', 'play', 'external', 'rematch', 'fix', 'locate'])
+const emit = defineEmits(['close', 'external', 'rematch', 'fix', 'locate'])
 
 const activeSeason = ref(null)
 const fixing = ref(false)
@@ -135,19 +135,9 @@ function openFix() {
 
     <div class="dv-main">
       <div class="dv-row">
-        <button class="dv-play" :disabled="!files.length" @click="emit('play', visibleFiles[0] || files[0])">
+        <button class="dv-play" :disabled="!files.length" @click="emit('external', visibleFiles[0] || files[0])">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
           播放
-        </button>
-
-        <button
-          v-if="externalPlayer && externalPlayer.enabled"
-          class="dv-external"
-          :disabled="!files.length"
-          :title="`用本机的 ${externalPlayer.command} 播放（支持 4K/HDR/MKV）`"
-          @click="emit('external', visibleFiles[0] || files[0])"
-        >
-          mpv播放
         </button>
 
         <div class="dv-overview-wrap">
@@ -201,7 +191,7 @@ function openFix() {
         <Transition name="ep" mode="out-in">
           <div ref="strip" class="dv-episodes" :key="currentSeason ?? 'all'">
             <div v-for="file in visibleFiles" :key="file.id" class="dv-ep-cell">
-              <button class="dv-episode" @click="emit('play', file)">
+              <button class="dv-episode" @click="emit('external', file)">
                 <span class="dv-ep-thumb" :style="heroStyle">
                   <span class="dv-ep-mask"></span>
                   <span class="dv-ep-no">{{ epLabel(file) }}</span>
