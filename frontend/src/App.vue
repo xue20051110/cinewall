@@ -283,8 +283,10 @@ async function open(item) {
 
 function close() {
   detail.value = null
-  // 回到墙上时立刻刷新一次最近观看，不用等下一轮轮询
+  // 回到墙上时立刻刷新一次最近观看，再补两次（等后端把 mpv 的进度落库）
   recentRef.value?.load()
+  setTimeout(() => recentRef.value?.load(), 4000)
+  setTimeout(() => recentRef.value?.load(), 9000)
 }
 
 /** 用本机播放器（mpv）打开 */

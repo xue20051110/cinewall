@@ -110,8 +110,8 @@ public class WatchHistoryService {
         });
     }
 
-    /** 定时读取 mpv 脚本写出的进度文件 */
-    @Scheduled(fixedDelay = 10_000, initialDelay = 15_000)
+    /** 定时读取 mpv 脚本写出的进度文件（3 秒一次，只是 stat 一个文件，开销可以忽略） */
+    @Scheduled(fixedDelay = 3_000, initialDelay = 5_000)
     public void pollMpvProgress() {
         Path file = progressFile();
         if (!Files.isRegularFile(file)) {
@@ -189,7 +189,7 @@ public class WatchHistoryService {
 
             mp.observe_property("time-pos", "number", function(_, pos)
               local now = os.time()
-              if pos and now - last >= 10 then
+              if pos and now - last >= 5 then
                 last = now
                 write_progress()
               end

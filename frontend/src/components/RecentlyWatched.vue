@@ -1,23 +1,38 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 
 const emit = defineEmits(['open'])
 
 const items = ref([])
 const loading = ref(true)
+const track = ref(null)
 let timer = null
 
 onMounted(() => {
   load()
-  // 每 15 秒刷新一次：mpv 那边每 10 秒写一次进度，这里定期拉，不用手动刷新页面
-  timer = setInterval(load, 15000)
+  // 每 8 秒刷新一次：mpv 每 5 秒写一次进度、后端每 3 秒读一次
+  timer = setInterval(load, 8000)
   window.addEventListener('focus', load)
+  nextTick(() => {
+    const el = track.value
+    el?.addEventListener('wheel', onWheel, { passive: false })
+  })
 })
 
 onBeforeUnmount(() => {
   clearInterval(timer)
   window.removeEventListener('focus', load)
+  track.value?.removeEventListener('wheel', onWheel)
 })
+
+/** 鼠标滚轮横向滚动 */
+function onWheel(event) {
+  const el = track.value
+  if (!el || el.scrollWidth <= el.clientWidth) return
+  event.preventDefault()
+  const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY
+  el.scrollLeft += delta
+}
 
 async function load() {
   try {
@@ -59,7 +74,7 @@ function epLabel(item) {
 <template>
   <section v-if="!loading && items.length" class="recent">
     <h2 class="recent-title">最近观看</h2>
-    <div class="recent-track">
+    <div ref="track" class="recent-track">
       <button
         v-for="item in items"
         :key="item.fileId"
