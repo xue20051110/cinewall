@@ -1,22 +1,39 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 const emit = defineEmits(['open'])
 
 const items = ref([])
 const loading = ref(true)
+let timer = null
 
-onMounted(load)
+onMounted(() => {
+  load()
+  // 每 15 秒刷新一次：mpv 那边每 10 秒写一次进度，这里定期拉，不用手动刷新页面
+  timer = setInterval(load, 15000)
+  window.addEventListener('focus', load)
+})
+
+onBeforeUnmount(() => {
+  clearInterval(timer)
+  window.removeEventListener('focus', load)
+})
 
 async function load() {
   try {
-    items.value = await (await fetch('/api/history?limit=20')).json()
+    const res = await fetch('/api/history?limit=20')
+    if (res.ok) {
+      items.value = await res.json()
+    }
   } catch (e) {
-    items.value = []
+    /* 忽略：下一次轮询会重试 */
   } finally {
     loading.value = false
   }
 }
+
+// 详情页关闭时由父组件调用，立刻刷新
+defineExpose({ load })
 
 function percent(item) {
   if (!item.durationMs) return 0

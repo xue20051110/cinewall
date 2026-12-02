@@ -49,6 +49,7 @@ watch(anyOverlay, (open) => {
 })
 const progress = ref(null)
 const rematching = ref(false)
+const recentRef = ref(null)
 
 // 在详情页里搜索时，自动退回影视墙看结果
 watch(query, () => {
@@ -282,6 +283,8 @@ async function open(item) {
 
 function close() {
   detail.value = null
+  // 回到墙上时立刻刷新一次最近观看，不用等下一轮轮询
+  recentRef.value?.load()
 }
 
 /** 用本机播放器（mpv）打开 */
@@ -297,6 +300,8 @@ async function openExternal(file) {
     toast.value = resume
       ? `已从 ${fmtClock(resume)} 继续播放（${body.player || 'mpv'}）`
       : '已在 ' + (body.player || 'mpv') + ' 中打开'
+    // mpv 每 10 秒写一次进度、后端再定时读，25 秒后刷新一次让"最近观看"及时出现
+    setTimeout(() => recentRef.value?.load(), 25000)
   } catch (e) {
     toast.value = '打开失败：' + e.message
   }
@@ -453,7 +458,7 @@ function epLabel(file) {
       <template v-else>
         <HeroCarousel v-if="showHero" :items="heroItems" @open="open" />
 
-        <RecentlyWatched v-if="showHero" @open="openHistory" />
+        <RecentlyWatched v-if="showHero" ref="recentRef" @open="openHistory" />
 
         <section class="grid">
           <MediaCard v-for="item in matchedItems" :key="item.id" :item="item" @open="open" />
