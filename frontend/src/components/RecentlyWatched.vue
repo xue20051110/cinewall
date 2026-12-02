@@ -1,5 +1,5 @@
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 const emit = defineEmits(['open'])
 
@@ -13,11 +13,13 @@ onMounted(() => {
   // 每 8 秒刷新一次：mpv 每 5 秒写一次进度、后端每 3 秒读一次
   timer = setInterval(load, 8000)
   window.addEventListener('focus', load)
-  nextTick(() => {
-    const el = track.value
-    el?.addEventListener('wheel', onWheel, { passive: false })
-  })
 })
+
+// 整块是 v-if 渲染的：数据回来后才出现，所以要在 ref 变化时挂监听
+watch(track, (el, old) => {
+  old?.removeEventListener('wheel', onWheel)
+  el?.addEventListener('wheel', onWheel, { passive: false })
+}, { flush: 'post' })
 
 onBeforeUnmount(() => {
   clearInterval(timer)
