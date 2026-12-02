@@ -147,7 +147,7 @@ function openFix() {
           :title="`用本机的 ${externalPlayer.command} 播放（支持 4K/HDR/MKV）`"
           @click="emit('external', visibleFiles[0] || files[0])"
         >
-          用 {{ externalPlayer.command }} 打开
+          mpv播放
         </button>
 
         <div class="dv-overview-wrap">
@@ -345,24 +345,33 @@ html[data-theme="light"] .dv-play:hover:not(:disabled) {
   background: #22222a;
 }
 
-/* 用本机播放器打开：次要按钮 */
+/* mpv 播放按钮：和「播放」同款配色，深色主题白底、浅色主题黑底 */
 .dv-external {
   flex: 0 0 auto;
   height: 40px;
-  padding: 0 16px;
+  padding: 0 26px;
   border-radius: 6px;
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--text);
-  font-size: 13px;
+  border: none;
+  background: #ffffff;
+  color: #0b0b0f;
+  font-size: 14px;
+  font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
-  transition: border-color 0.2s, background 0.2s;
+  transition: background 0.2s, color 0.2s;
 }
 
 .dv-external:hover:not(:disabled) {
-  border-color: rgba(255, 176, 46, 0.65);
-  background: rgba(255, 176, 46, 0.1);
+  background: #e6e6ec;
+}
+
+html[data-theme="light"] .dv-external {
+  background: #0b0b0f;
+  color: #ffffff;
+}
+
+html[data-theme="light"] .dv-external:hover:not(:disabled) {
+  background: #22222a;
 }
 
 .dv-external:disabled {
