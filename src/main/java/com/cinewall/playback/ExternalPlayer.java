@@ -5,6 +5,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -87,6 +89,7 @@ public class ExternalPlayer {
 
             // 命令不存在时 start() 会抛异常；但"启动了立刻退出"（比如路径写错）只能这样判断
             if (!process.waitFor(800, TimeUnit.MILLISECONDS)) {
+                bringToFront(process.pid());
                 log.info("已启动播放器：{}", String.join(" ", command));
                 return;
             }
@@ -100,6 +103,30 @@ public class ExternalPlayer {
         } catch (Exception e) {
             throw new IllegalStateException("启动播放器失败：" + e.getMessage()
                     + "（命令：" + props.player().command() + "）");
+        }
+    }
+
+    /**
+     * 把播放器窗口拉到前台一次。
+     *
+     * <p>不用 mpv 的 {@code --ontop}：那是"永远置顶"，切回浏览器时会被挡。
+     * 这里用一个小 PowerShell 脚本激活窗口，之后再切窗口就正常了。
+     */
+    private void bringToFront(long pid) {
+        try {
+            Path script = Path.of(System.getProperty("user.dir"), "scripts", "focus-window.ps1");
+            if (!Files.isRegularFile(script)) {
+                log.debug("找不到 focus-window.ps1，跳过前台激活");
+                return;
+            }
+            new ProcessBuilder("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
+                    "-WindowStyle", "Hidden", "-File", script.toString(),
+                    "-ProcessId", String.valueOf(pid))
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .start();
+        } catch (Exception e) {
+            log.debug("前台激活失败：{}", e.getMessage());
         }
     }
 
