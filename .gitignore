@@ -8,6 +8,8 @@ data/
 data-*/
 sample-media/
 *.log
+*.out
+*.err
 
 # ---- å‰ç«¯ ----
 frontend/node_modules/
@@ -26,13 +28,9 @@ frontend/.vite/
 .env
 .env.local
 
+# ---- IDEA æœ¬åœ°è¿è¡Œé…ç½®ï¼ˆå«å¯†é’¥ï¼Œä¸æäº¤ï¼‰----
+.run/
+
 # ---- OS ----
 .DS_Store
 Thumbs.db
-# µ÷ÊÔÊä³ö
-*.out
-*.err
-
-
-# IDEA ±¾µØÔËĞĞÅäÖÃ£¨º¬ÃÜÔ¿£¬²»Ìá½»£©
-.run/
