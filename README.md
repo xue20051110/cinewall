@@ -35,14 +35,26 @@
 
 ## 快速开始
 
-### 1. 前置条件
+### 方式一：Windows 免安装包（推荐普通用户）
+
+到 [Releases](https://github.com/xue20051110/cinewall/releases) 下载 `cinewall-x.y.z-windows.zip`，解压后：
+
+1. 双击 `start.bat`（自带 Java 运行时，不用装 JDK）
+2. 浏览器自动打开 `http://localhost:8080`
+3. 按包里的 `使用说明.txt` 配置 OpenList 地址、TMDB Key、mpv 路径
+
+> 播放需要本机安装 [mpv](https://mpv.io/installation/)，程序会检测并提示。
+
+### 方式二：从源码运行（开发者）
+
+#### 1. 前置条件
 
 - JDK 21+、Maven（或直接用仓库里的 `mvnw`）
 - [OpenList](https://github.com/OpenListTeam/OpenList)（把夸克/阿里/115 等挂载成 WebDAV）
 - [TMDB API Key](https://www.themoviedb.org/settings/api)（免费申请）
 - [mpv](https://mpv.io/installation/) 或 [mpv.net](https://github.com/mpvnet-player/mpv.net)（本地播放器）
 
-### 2. 配置
+#### 2. 配置
 
 复制一份环境变量（或在 IDE 的运行配置里填）：
 
@@ -73,6 +85,15 @@ mvnw.cmd spring-boot:run      # Windows
 
 > 前端已经打包进 `src/main/resources/static`，不需要单独起前端服务。
 > 改前端代码时：`cd frontend && npm install && npm run build`。
+
+### 4. 打成 Windows 免安装包
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package-windows.ps1
+```
+
+产物在 `dist\cinewall-<版本>-windows.zip`（约 100MB，含精简 JRE）。
+脚本会构建 jar、用 `jlink` 裁出最小运行时、附上配置模板和 `start.bat`。
 
 ## 扫描是怎么工作的
 

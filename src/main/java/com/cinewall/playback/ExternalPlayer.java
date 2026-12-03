@@ -35,6 +35,50 @@ public class ExternalPlayer {
         return props.player() != null && props.player().enabled();
     }
 
+    /**
+     * 播放器是否真的能用：路径存在，或者在 PATH 里能找到。
+     * 打包给普通用户后，最常见的错误就是"没装 mpv"，所以要能检测出来。
+     */
+    public boolean available() {
+        if (!enabled()) {
+            return false;
+        }
+        String command = props.player().command();
+        if (command == null || command.isBlank()) {
+            return false;
+        }
+        try {
+            Path path = Path.of(command);
+            if (path.isAbsolute() || command.contains("/") || command.contains("\\")) {
+                return Files.isRegularFile(path);
+            }
+        } catch (Exception e) {
+            return false;
+        }
+        String pathEnv = System.getenv("PATH");
+        if (pathEnv == null) {
+            return false;
+        }
+        for (String dir : pathEnv.split(java.io.File.pathSeparator)) {
+            if (dir.isBlank()) {
+                continue;
+            }
+            try {
+                Path candidate = Path.of(dir, command);
+                if (Files.isRegularFile(candidate)) {
+                    return true;
+                }
+                Path exe = Path.of(dir, command + ".exe");
+                if (Files.isRegularFile(exe)) {
+                    return true;
+                }
+            } catch (Exception ignored) {
+                // 路径里有非法字符就跳过
+            }
+        }
+        return false;
+    }
+
     public String commandLabel() {
         if (props.player() == null || props.player().command() == null) {
             return "mpv";
@@ -130,12 +174,12 @@ public class ExternalPlayer {
         }
     }
 
-    /** 给前端展示用：是否可用、叫什么名字 */
-    public record Info(boolean enabled, String command) {
+    /** 给前端展示用：是否启用、是否可用、叫什么名字 */
+    public record Info(boolean enabled, boolean available, String command) {
     }
 
     public Info info() {
-        return new Info(enabled(), commandLabel());
+        return new Info(enabled(), available(), commandLabel());
     }
 
     /** 只是为了不让 IDE 报 unused 的常量，保留给后续超时配置用 */

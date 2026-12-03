@@ -1,0 +1,62 @@
+﻿# ============================================
+#  小雪影视墙 · 配置文件
+#  改完之后重启程序（关掉黑窗口，重新双击 start.bat）
+# ============================================
+
+server:
+  # 浏览器访问端口。被占用时改成 8081 之类
+  port: 8080
+
+cinewall:
+  # 运行数据（数据库、海报缓存）放哪。默认就是程序目录下的 data，一般不用改
+  data-dir: ./data
+
+  storage:
+    # 网盘方式：填写 webdav（通过 OpenList）
+    type: webdav
+
+  webdav:
+    # ↓↓↓ 必填：OpenList 的 WebDAV 地址 ↓↓↓
+    # 例：http://127.0.0.1:5244/dav/夸克   （中文要写成 %E5%A4%B8%E5%85%8B）
+    # 只写 http://127.0.0.1:5244/dav 会扫描 OpenList 里的所有挂载
+    url: ${CINEWALL_WEBDAV_URL:http://127.0.0.1:5244/dav}
+    username: ${CINEWALL_WEBDAV_USERNAME:admin}
+    password: ${CINEWALL_WEBDAV_PASSWORD:}
+
+  # 本地播放器（播放依赖它，必须先安装）
+  player:
+    enabled: true
+    # mpv 的完整路径。装完 mpv 后把这里改成你自己的路径
+    # 例：D:\tools\mpv\mpv.exe
+    command: ${PLAYER_COMMAND:mpv}
+    args: --force-window=yes
+
+  # 小于这个体积的文件不算正片（挡预告片、样片），单位 MB。0 = 不过滤
+  min-file-size-mb: 0
+
+  filter:
+    # 影视内容过滤：避免把网课、教程、备份当成电影
+    enabled: true
+    min-score: 3
+
+  ai:
+    # AI 兜底识别（可选）。规则认不出来时才用，需要 API Key
+    enabled: false
+    mode: api
+    base-url: https://api.deepseek.com
+    api-key: ${AI_API_KEY:}
+    model: deepseek-chat
+
+tmdb:
+  # ↓↓↓ 必填：TMDB API Key ↓↓↓
+  # 申请地址：https://www.themoviedb.org/settings/api （免费）
+  api-key: ${TMDB_API_KEY:}
+
+  # 国内访问 TMDB 需要代理。没有代理就留空，但会拿不到海报
+  proxy-host: ${TMDB_PROXY_HOST:}
+  proxy-port: ${TMDB_PROXY_PORT:0}
+
+# 日志
+logging:
+  level:
+    com.cinewall: INFO

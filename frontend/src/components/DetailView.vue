@@ -393,6 +393,29 @@ html[data-theme="light"] .dv-external:hover:not(:disabled) {
   overflow: hidden;
 }
 
+/* 没装播放器时的提示条 */
+.dv-player-warn {
+  margin: 0 0 20px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 176, 46, 0.45);
+  background: rgba(255, 176, 46, 0.1);
+  color: #f0d9a8;
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.dv-player-warn code {
+  background: rgba(0, 0, 0, 0.25);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.dv-player-warn a {
+  color: var(--accent);
+  margin-left: 6px;
+}
+
 .dv-more {
   position: absolute;
   right: 0;
