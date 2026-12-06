@@ -26,6 +26,8 @@
 | **观看记录** | 记录进度并续播，首页展示「最近观看」 |
 | **深浅主题** | 深色 / 浅色切换，跟随系统色不闪屏 |
 | **手动纠正** | 识别错了可以在详情页输入正确片名重新刮削 |
+| **AI 片库管家** | 多工具 Agent：自动分析认不出的条目，给出片名建议和置信度，**确认后**才写入并回读校验 |
+| **AI 找剧** | 用一句话从自己片库里找片（"找几部 8 分以上的科幻片"），或问片库问题（"我一共多少部剧集"） |
 
 ## 为什么播放要交给 mpv
 
@@ -135,6 +137,10 @@ docs/          架构说明与截图
 | `POST /api/media/{id}/rematch?title=` | 手动指定片名重新刮削 |
 | `POST /api/play/{fileId}/external` | 用本机播放器打开（自动续播） |
 | `GET /api/history` | 最近观看 |
+| `POST /api/agent/plan?itemId=` | AI 给出修复建议（不写库） |
+| `POST /api/agent/apply?...` | 用户确认后写入并校验 |
+| `POST /api/agent/chat` | AI 找剧 / 问片库 |
+| `GET /api/agent/eval` | 检索召回率自检 |
 | `GET /api/stream/{fileId}` | 视频流（支持 Range） |
 
 ## 已知边界

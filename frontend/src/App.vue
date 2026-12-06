@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import GlowSearch from './components/GlowSearch.vue'
 import HeroCarousel from './components/HeroCarousel.vue'
 import AgentRepair from './components/AgentRepair.vue'
+import AgentChat from './components/AgentChat.vue'
 import RecentlyWatched from './components/RecentlyWatched.vue'
 import MediaCard from './components/MediaCard.vue'
 import ThemeSwitch from './components/ThemeSwitch.vue'
@@ -54,6 +55,11 @@ const recentRef = ref(null)
 /** 'wall' 影视墙 | 'agent' AI 片库管家 */
 const view = ref('wall')
 const pendingCount = ref(0)
+
+async function openChat() {
+  view.value = 'chat'
+  detail.value = null
+}
 
 async function openAgent() {
   view.value = 'agent'
@@ -429,6 +435,13 @@ function epLabel(file) {
         <p class="side-title">AI</p>
         <button
           class="side-item"
+          :class="{ active: view === 'chat' }"
+          @click="openChat"
+        >
+          <span>🔍 AI 找剧</span>
+        </button>
+        <button
+          class="side-item"
           :class="{ active: view === 'agent' }"
           @click="openAgent"
         >
@@ -477,6 +490,8 @@ function epLabel(file) {
       <div v-if="loading" class="hint">加载中…</div>
 
       <AgentRepair v-else-if="view === 'agent'" @close="view = 'wall'" @repaired="loadLibrary" />
+
+      <AgentChat v-else-if="view === 'chat'" @open="open" />
 
       <div v-else-if="items.length === 0" class="empty">
         <h2>影视墙还是空的</h2>
