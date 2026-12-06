@@ -231,6 +231,25 @@ public class LibraryService {
     }
 
     /**
+     * 用指定的元数据候选直接写入条目（给 AI 片库管家用）。
+     *
+     * <p>和 {@link #rematchItem(Long, String)} 的区别：那个是按名字重新搜一遍，
+     * 这个是我们已经拿到了具体候选（含 tmdbId），直接落库，不再做打分。
+     */
+    public boolean applyCandidate(Long itemId, com.cinewall.metadata.MetadataCandidate candidate) {
+        if (itemId == null || candidate == null || candidate.externalId() == null) {
+            return false;
+        }
+        MediaItem item = items.findById(itemId).orElse(null);
+        if (item == null) {
+            return false;
+        }
+        MetadataService.MatchResult match =
+                new MetadataService.MatchResult(candidate, MatchStatus.MATCHED, 1.0);
+        return applyMetadata(item, match);
+    }
+
+    /**
      * 该按哪些类型去搜。
      *
      * <p>文件里已经带 S01E01 / 第5集 这种集号时，它显然是剧集——只搜剧集，

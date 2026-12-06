@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import GlowSearch from './components/GlowSearch.vue'
 import HeroCarousel from './components/HeroCarousel.vue'
+import AgentRepair from './components/AgentRepair.vue'
 import RecentlyWatched from './components/RecentlyWatched.vue'
 import MediaCard from './components/MediaCard.vue'
 import ThemeSwitch from './components/ThemeSwitch.vue'
@@ -50,6 +51,20 @@ watch(anyOverlay, (open) => {
 const progress = ref(null)
 const rematching = ref(false)
 const recentRef = ref(null)
+/** 'wall' 影视墙 | 'agent' AI 片库管家 */
+const view = ref('wall')
+const pendingCount = ref(0)
+
+async function openAgent() {
+  view.value = 'agent'
+  detail.value = null
+  try {
+    const list = await (await fetch('/api/agent/pending?limit=100')).json()
+    pendingCount.value = list.length
+  } catch (e) {
+    pendingCount.value = 0
+  }
+}
 
 // 在详情页里搜索时，自动退回影视墙看结果
 watch(query, () => {
@@ -404,11 +419,21 @@ function epLabel(file) {
           v-for="c in categories"
           :key="c.key"
           class="side-item"
-          :class="{ active: category === c.key }"
-          @click="category = c.key; genres = []; close()"
+          :class="{ active: category === c.key && view === 'wall' }"
+          @click="category = c.key; genres = []; view = 'wall'; close()"
         >
           <span>{{ c.label }}</span>
           <span class="side-count">{{ c.count }}</span>
+        </button>
+
+        <p class="side-title">AI</p>
+        <button
+          class="side-item"
+          :class="{ active: view === 'agent' }"
+          @click="openAgent"
+        >
+          <span>✨ 片库管家</span>
+          <span v-if="pendingCount" class="side-count">{{ pendingCount }}</span>
         </button>
 
         <template v-if="genreChips.length">
@@ -450,6 +475,8 @@ function epLabel(file) {
         </div>
       </div>
       <div v-if="loading" class="hint">加载中…</div>
+
+      <AgentRepair v-else-if="view === 'agent'" @close="view = 'wall'" @repaired="loadLibrary" />
 
       <div v-else-if="items.length === 0" class="empty">
         <h2>影视墙还是空的</h2>
